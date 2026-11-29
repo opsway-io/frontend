@@ -55,6 +55,8 @@ export interface AgentConfig {
   minOccurrences: number;
   cooldownMinutes: number;
   remediationLevel: "ADVISORY" | "APPROVAL_REQUIRED" | "AUTONOMOUS";
+  actionNotificationEnabled?: boolean;
+  actionNotificationChannels?: string[];
   byoaWebhookUrl?: string;
   byoaWebhookSecret?: string;
   customLlmProvider?: string;
@@ -195,6 +197,16 @@ export async function getAgentConfig(teamId: number): Promise<AgentConfig> {
 
 export async function updateAgentConfig(teamId: number, cfg: Partial<AgentConfig>): Promise<AgentConfig> {
   const res = await client.put(`/v1/teams/${teamId}/agent-config`, cfg);
+  return res.data;
+}
+
+export async function testAgentActionNotification(
+  teamId: number,
+  channels?: string[]
+): Promise<{ status: string; channels: string[] }> {
+  const res = await client.post(`/v1/teams/${teamId}/agent-config/test-notification`, {
+    channels,
+  });
   return res.data;
 }
 

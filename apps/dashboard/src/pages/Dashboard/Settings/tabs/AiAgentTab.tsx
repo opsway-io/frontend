@@ -21,6 +21,7 @@ import { IoCheckmark, IoCodeSlashOutline, IoCopyOutline, IoSparklesOutline } fro
 import { enqueueSnackbar } from "notistack";
 import { AgentConfig } from "../../../../api/endpoints/suite";
 import { useAgentConfig, useUpdateAgentConfig } from "../../../../hooks/suite.query";
+import AgentNotificationsSection from "../../Agents/components/AgentNotificationsSection";
 
 const AiAgentTab: FunctionComponent = () => {
   const { data: config, isPending } = useAgentConfig();
@@ -47,6 +48,12 @@ const AiAgentTabForm: FunctionComponent<{ config: AgentConfig }> = ({ config }) 
   const [remediationLevel, setRemediationLevel] = useState<
     "ADVISORY" | "APPROVAL_REQUIRED" | "AUTONOMOUS"
   >(config.remediationLevel || "APPROVAL_REQUIRED");
+  const [actionNotificationEnabled, setActionNotificationEnabled] = useState(
+    config.actionNotificationEnabled ?? true
+  );
+  const [actionNotificationChannels, setActionNotificationChannels] = useState<string[]>(
+    config.actionNotificationChannels ?? ["email", "slack"]
+  );
   const [autoConsensus, setAutoConsensus] = useState(config.autoTriggerOnConsensus ?? true);
   const [autoAnomaly, setAutoAnomaly] = useState(config.autoTriggerOnAnomaly ?? true);
   const [autoLogSpike, setAutoLogSpike] = useState(config.autoTriggerOnLogSpike ?? true);
@@ -64,6 +71,8 @@ const AiAgentTabForm: FunctionComponent<{ config: AgentConfig }> = ({ config }) 
         enabled,
         executionMode: mode,
         remediationLevel,
+        actionNotificationEnabled,
+        actionNotificationChannels,
         autoTriggerOnConsensus: autoConsensus,
         autoTriggerOnAnomaly: autoAnomaly,
         autoTriggerOnLogSpike: autoLogSpike,
@@ -366,6 +375,18 @@ const AiAgentTabForm: FunctionComponent<{ config: AgentConfig }> = ({ config }) 
               </Card>
             </RadioGroup>
           </Stack>
+        </CardContent>
+      </Card>
+
+      {/* Action Required Notifications */}
+      <Card variant="outlined" sx={{ bgcolor: "background.surface", borderColor: "divider" }}>
+        <CardContent>
+          <AgentNotificationsSection
+            enabled={actionNotificationEnabled}
+            onEnabledChange={setActionNotificationEnabled}
+            channels={actionNotificationChannels}
+            onChannelsChange={setActionNotificationChannels}
+          />
         </CardContent>
       </Card>
 

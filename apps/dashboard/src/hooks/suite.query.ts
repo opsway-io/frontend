@@ -24,6 +24,7 @@ import {
   UsageRange,
   triggerInvestigation,
   approveRemediation,
+  testAgentActionNotification,
   updateAgentConfig,
   updateEntitlement,
   upsertServiceCatalogItem,
@@ -108,6 +109,15 @@ export function useUpdateAgentConfig() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["agentConfig", currentTeamId] });
     },
+  });
+}
+
+export function useTestAgentNotification() {
+  const currentTeamId = useAuthenticationStore((s) => s.currentTeamId);
+
+  return useMutation({
+    mutationFn: (channels?: string[]) =>
+      testAgentActionNotification(currentTeamId || 1, channels),
   });
 }
 

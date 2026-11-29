@@ -44,6 +44,7 @@ import { PiFireSimpleBold } from "react-icons/pi";
 import { Link, useSearchParams } from "react-router-dom";
 import { enqueueSnackbar } from "notistack";
 import AgentInsightsBanner from "../../../components/AgentInsightsBanner/AgentInsightsBanner";
+import AgentNotificationsSection from "./components/AgentNotificationsSection";
 import AgentTriggersPanel from "./components/AgentTriggersPanel";
 import { AgentConfig } from "../../../api/endpoints/suite";
 import Container from "../../../components/Container/Container";
@@ -703,6 +704,12 @@ const PoliciesForm: FunctionComponent<{ config: AgentConfig }> = ({ config }) =>
   const [remediationLevel, setRemediationLevel] = useState<
     "ADVISORY" | "APPROVAL_REQUIRED" | "AUTONOMOUS"
   >(config.remediationLevel || "APPROVAL_REQUIRED");
+  const [actionNotificationEnabled, setActionNotificationEnabled] = useState(
+    config.actionNotificationEnabled ?? true
+  );
+  const [actionNotificationChannels, setActionNotificationChannels] = useState<string[]>(
+    config.actionNotificationChannels ?? ["email", "slack"]
+  );
   const [autoConsensus, setAutoConsensus] = useState(config.autoTriggerOnConsensus ?? true);
   const [autoAnomaly, setAutoAnomaly] = useState(config.autoTriggerOnAnomaly ?? true);
   const [autoLogSpike, setAutoLogSpike] = useState(config.autoTriggerOnLogSpike ?? true);
@@ -719,6 +726,8 @@ const PoliciesForm: FunctionComponent<{ config: AgentConfig }> = ({ config }) =>
         enabled,
         executionMode: mode,
         remediationLevel,
+        actionNotificationEnabled,
+        actionNotificationChannels,
         autoTriggerOnConsensus: autoConsensus,
         autoTriggerOnAnomaly: autoAnomaly,
         autoTriggerOnLogSpike: autoLogSpike,
@@ -925,6 +934,16 @@ const PoliciesForm: FunctionComponent<{ config: AgentConfig }> = ({ config }) =>
             </Card>
           </RadioGroup>
         </FormControl>
+
+        <Divider />
+
+        {/* Action Required Notifications */}
+        <AgentNotificationsSection
+          enabled={actionNotificationEnabled}
+          onEnabledChange={setActionNotificationEnabled}
+          channels={actionNotificationChannels}
+          onChannelsChange={setActionNotificationChannels}
+        />
 
         <Divider />
 

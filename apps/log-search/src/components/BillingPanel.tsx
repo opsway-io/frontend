@@ -101,11 +101,7 @@ function formatBytes(bytes: number): string {
   return `${bytes} B`;
 }
 
-export function BillingPanel({
-  hideSettingsChrome = false,
-}: {
-  hideSettingsChrome?: boolean;
-} = {}) {
+export function BillingPanel() {
   const [range, setRange] = useState<UsageRange>("current_cycle");
   const [trendMetric, setTrendMetric] = useState<LogTrendMetric>("logMb");
   const [loading, setLoading] = useState(true);
@@ -207,8 +203,8 @@ export function BillingPanel({
 
   const returnUrl =
     typeof window !== "undefined"
-      ? `${window.location.origin}/settings/billing`
-      : "https://logs.opsway.eu/settings/billing";
+      ? `${window.location.origin}/billing`
+      : "https://logs.opsway.eu/billing";
 
   const chartData = useMemo(() => {
     return (usage?.timeseries ?? []).map((pt) => ({
@@ -416,7 +412,7 @@ export function BillingPanel({
             Sign in on Opsway Hub
           </a>
           <a
-            href="https://my.opsway.eu/settings/billing"
+            href="https://my.opsway.eu/billing"
             className="px-3 py-1.5 rounded-lg border border-white/10 text-[#93c5fd] text-xs font-medium no-underline"
           >
             Open Suite Billing ↗
@@ -462,37 +458,15 @@ export function BillingPanel({
 
   return (
     <div className="flex flex-col gap-5">
-      {/* Settings Header & Top Selection Bar (matches monitoring & agent-context SettingsPage) */}
-      {!hideSettingsChrome && (
-        <>
-          <div>
-            <h1 className="m-0 text-2xl font-semibold text-[#e7e9ee]">Settings</h1>
-            <p className="mt-1 mb-0 text-sm text-[#a3aab7]">
-              Manage your team&apos;s profile, integrations, API keys and billing.
-            </p>
-          </div>
-
-          <div className="flex items-center gap-1 border-b border-white/[0.08] overflow-x-auto">
-            {[
-              { label: "General", href: "/settings/general" },
-              { label: "Integrations", href: "/settings/integrations" },
-              { label: "API Keys", href: "/settings/api-keys" },
-              { label: "AI Agent", href: "/settings/ai-agent" },
-            ].map((tab) => (
-              <a
-                key={tab.label}
-                href={tab.href}
-                className="px-3.5 py-2 text-sm font-medium whitespace-nowrap border-b-2 border-transparent text-[#a3aab7] hover:text-[#e7e9ee] no-underline transition-colors"
-              >
-                {tab.label}
-              </a>
-            ))}
-            <span className="px-3.5 py-2 text-sm font-medium whitespace-nowrap border-b-2 border-[#5185a5] text-[#e7e9ee]">
-              Usage &amp; Billing
-            </span>
-          </div>
-        </>
-      )}
+      <div>
+        <h1 className="m-0 text-2xl font-semibold text-[#e7e9ee]">
+          Usage &amp; Billing
+        </h1>
+        <p className="mt-1 mb-0 text-sm text-[#a3aab7]">
+          Manage your Opsway Log Search plan, live quotas, usage analytics, and
+          overage protection.
+        </p>
+      </div>
 
       {notice && (
         <div className="px-4 py-2.5 rounded-lg bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-xs">
@@ -539,8 +513,8 @@ export function BillingPanel({
         addonCatalog={logAddon}
         canManageBilling={summary?.canManageBilling ?? false}
         isBusy={busy}
-        hubBillingUrl="https://my.opsway.eu/settings/billing"
-        hubUsageUrl="https://my.opsway.eu/settings/billing"
+        hubBillingUrl="https://my.opsway.eu/billing"
+        hubUsageUrl="https://my.opsway.eu/billing"
         onToggleEnabled={handleToggleEnabled}
         onSelectAddonTier={handleSelectAddonTier}
         onOpenCustomerPortal={handleOpenPortal}

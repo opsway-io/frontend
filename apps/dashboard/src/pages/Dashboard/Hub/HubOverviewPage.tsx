@@ -110,7 +110,7 @@ export const HubOverviewPage: FunctionComponent = () => {
               </Button>
               <Button
                 component={Link}
-                to="/settings/billing"
+                to="/billing"
                 variant="outlined"
                 color="neutral"
                 size="sm"
@@ -649,7 +649,7 @@ export const HubOverviewPage: FunctionComponent = () => {
               <Grid xs={12} sm={6} md={3}>
                 <Card
                   component={Link}
-                  to="/settings/billing"
+                  to="/billing"
                   variant="outlined"
                   sx={{
                     p: 2,

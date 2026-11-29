@@ -19,7 +19,7 @@ const UpgradePromptModal: FunctionComponent<UpgradePromptModalProps> = ({
 
   const handleUpgrade = () => {
     onClose();
-    navigate("/settings/billing");
+    navigate("/billing");
   };
 
   return (

@@ -649,7 +649,7 @@ curl -s -X POST "https://api.opsway.eu/v1/mcp" \\
         recommendedAction:
           "Open Suite Billing to inspect product entitlements and plan quotas.",
         actionLabel: "Open Suite Billing",
-        actionUrl: "/settings/billing",
+        actionUrl: "/billing",
       },
     ],
     loggedInHowToSteps: [
@@ -691,7 +691,7 @@ curl -s -X POST "https://api.opsway.eu/v1/mcp" \\
         proTip:
           "Every Opsway product can be used standalone on its Free tier or scaled together as a unified suite.",
         ctaLabel: "Suite Billing",
-        ctaUrl: "/settings/billing",
+        ctaUrl: "/billing",
       },
     ],
     codeExampleTitle: "Register a Microservice in the Service Catalog via REST API",

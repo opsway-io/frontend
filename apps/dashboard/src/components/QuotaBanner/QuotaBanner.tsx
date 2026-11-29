@@ -40,7 +40,7 @@ const QuotaBanner: FunctionComponent = () => {
             variant="outlined"
             color={isThrottled ? "danger" : "warning"}
             component={Link}
-            to="/settings/usage"
+            to="/billing"
           >
             View Usage
           </Button>
@@ -49,7 +49,7 @@ const QuotaBanner: FunctionComponent = () => {
             variant="solid"
             color={isThrottled ? "danger" : "warning"}
             component={Link}
-            to="/settings/billing"
+            to="/billing"
           >
             Upgrade Plan
           </Button>

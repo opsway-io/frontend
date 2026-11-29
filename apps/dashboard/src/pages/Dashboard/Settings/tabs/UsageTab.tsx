@@ -494,7 +494,7 @@ const UsageTab: FunctionComponent<UsageTabProps> = ({ embedded = false }) => {
               variant="soft"
               color="primary"
               component={Link}
-              to="/settings/billing"
+              to="/billing"
               startDecorator={<IoCardOutline />}
             >
               Manage Plan
@@ -507,7 +507,7 @@ const UsageTab: FunctionComponent<UsageTabProps> = ({ embedded = false }) => {
               variant="outlined"
               color="primary"
               component="a"
-              href="https://my.opsway.eu/settings/billing"
+              href="https://my.opsway.eu/billing"
             >
               Full Platform Usage ↗
             </Button>
@@ -527,7 +527,7 @@ const UsageTab: FunctionComponent<UsageTabProps> = ({ embedded = false }) => {
               variant="solid"
               color={highUtilizationQuotas.some((q) => q.status === "critical") ? "danger" : "warning"}
               component={Link}
-              to="/settings/billing"
+              to="/billing"
             >
               Upgrade Plan
             </Button>
@@ -1139,7 +1139,7 @@ const UsageTab: FunctionComponent<UsageTabProps> = ({ embedded = false }) => {
               variant="soft"
               color="primary"
               component={Link}
-              to="/settings/billing"
+              to="/billing"
             >
               Upgrade for Pay-As-You-Go
             </Button>

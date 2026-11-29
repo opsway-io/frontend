@@ -2,14 +2,8 @@
 
 import React, { useCallback, useEffect, useState } from "react";
 import { OPSWAY_API_URL, resolveOpswaySession } from "../lib/opswayApi";
-import { BillingPanel } from "./BillingPanel";
 
-export type SettingsTabId =
-  | "general"
-  | "integrations"
-  | "api-keys"
-  | "ai-agent"
-  | "billing";
+export type SettingsTabId = "general" | "integrations" | "api-keys";
 
 interface SettingsPanelProps {
   activeTab: SettingsTabId;
@@ -32,19 +26,10 @@ interface ApiKeyItem {
   createdAt?: string;
 }
 
-interface AgentConfigData {
-  enabled: boolean;
-  executionMode: string;
-  remediationLevel: string;
-  autoTriggerOnLogSpike: boolean;
-}
-
 const SETTINGS_TABS: { id: SettingsTabId; label: string }[] = [
   { id: "general", label: "General" },
   { id: "integrations", label: "Integrations" },
   { id: "api-keys", label: "API Keys" },
-  { id: "ai-agent", label: "AI Agent" },
-  { id: "billing", label: "Usage & Billing" },
 ];
 
 export function SettingsPanel({ activeTab, onSelectTab }: SettingsPanelProps) {
@@ -61,7 +46,6 @@ export function SettingsPanel({ activeTab, onSelectTab }: SettingsPanelProps) {
   const [apiKeys, setApiKeys] = useState<ApiKeyItem[]>([]);
   const [newKeyName, setNewKeyName] = useState("");
   const [createdKeySecret, setCreatedKeySecret] = useState<string | null>(null);
-  const [agentConfig, setAgentConfig] = useState<AgentConfigData | null>(null);
 
   const fetchSettings = useCallback(async () => {
     const session = await resolveOpswaySession();
@@ -71,34 +55,26 @@ export function SettingsPanel({ activeTab, onSelectTab }: SettingsPanelProps) {
         teamId: null as number | null,
         team: null as TeamDetails | null,
         apiKeys: [] as ApiKeyItem[],
-        agentConfig: null as AgentConfigData | null,
       };
     }
 
-    const [teamRes, keysRes, agentRes] = await Promise.all([
+    const [teamRes, keysRes] = await Promise.all([
       fetch(`${OPSWAY_API_URL}/v1/teams/${session.teamId}`, {
         credentials: "include",
       }),
       fetch(`${OPSWAY_API_URL}/v1/teams/${session.teamId}/api-keys`, {
         credentials: "include",
       }),
-      fetch(`${OPSWAY_API_URL}/v1/teams/${session.teamId}/agent-config`, {
-        credentials: "include",
-      }),
     ]);
 
     const teamJson = teamRes.ok ? ((await teamRes.json()) as TeamDetails) : null;
     const keysJson = keysRes.ok ? await keysRes.json() : {};
-    const agentJson = agentRes.ok
-      ? ((await agentRes.json()) as AgentConfigData)
-      : null;
 
     return {
       error: null as string | null,
       teamId: session.teamId,
       team: teamJson,
       apiKeys: (keysJson?.apiKeys ?? keysJson ?? []) as ApiKeyItem[],
-      agentConfig: agentJson,
     };
   }, []);
 
@@ -112,7 +88,6 @@ export function SettingsPanel({ activeTab, onSelectTab }: SettingsPanelProps) {
       setDiscordWebhook(res.team?.discordWebhookUrl || "");
       setGenericWebhook(res.team?.webhookUrl || "");
       setApiKeys(Array.isArray(res.apiKeys) ? res.apiKeys : []);
-      setAgentConfig(res.agentConfig);
     },
     [],
   );
@@ -132,7 +107,6 @@ export function SettingsPanel({ activeTab, onSelectTab }: SettingsPanelProps) {
   }, [applyResult, fetchSettings]);
 
   useEffect(() => {
-    if (activeTab === "billing") return;
     let cancelled = false;
     fetchSettings()
       .then((res) => {
@@ -153,7 +127,7 @@ export function SettingsPanel({ activeTab, onSelectTab }: SettingsPanelProps) {
     return () => {
       cancelled = true;
     };
-  }, [activeTab, applyResult, fetchSettings]);
+  }, [applyResult, fetchSettings]);
 
   const handleSaveTeam = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -248,41 +222,13 @@ export function SettingsPanel({ activeTab, onSelectTab }: SettingsPanelProps) {
     }
   };
 
-  const handleSaveAgent = async () => {
-    if (!teamId || !agentConfig) return;
-    setSaving(true);
-    setNotice(null);
-    setError(null);
-    try {
-      const res = await fetch(
-        `${OPSWAY_API_URL}/v1/teams/${teamId}/agent-config`,
-        {
-          method: "PUT",
-          credentials: "include",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(agentConfig),
-        },
-      );
-      if (!res.ok) {
-        throw new Error(`Failed to save AI Agent settings (${res.status})`);
-      }
-      setNotice("AI Agent settings saved.");
-    } catch (err) {
-      setError(
-        err instanceof Error ? err.message : "Failed to save AI Agent settings.",
-      );
-    } finally {
-      setSaving(false);
-    }
-  };
-
   return (
     <div className="flex flex-col gap-5">
       {/* Canonical Settings Header & Top Selection Bar (identical across all product sub-sites) */}
       <div>
         <h1 className="m-0 text-2xl font-semibold text-[#e7e9ee]">Settings</h1>
         <p className="mt-1 mb-0 text-sm text-[#a3aab7]">
-          Manage your team&apos;s profile, integrations, API keys and billing.
+          Manage your workspace profile, webhook integrations, and API keys.
         </p>
       </div>
 
@@ -306,9 +252,7 @@ export function SettingsPanel({ activeTab, onSelectTab }: SettingsPanelProps) {
         })}
       </div>
 
-      {activeTab === "billing" ? (
-        <BillingPanel hideSettingsChrome />
-      ) : loading ? (
+      {loading ? (
         <div className="p-6 text-sm text-[#a3aab7]">Loading settings…</div>
       ) : error && !teamId ? (
         <div className="p-6 rounded-xl bg-[#1d2128] border border-white/[0.08] flex flex-col gap-3">
@@ -537,66 +481,6 @@ export function SettingsPanel({ activeTab, onSelectTab }: SettingsPanelProps) {
                   </tbody>
                 </table>
               </div>
-            </div>
-          )}
-
-          {activeTab === "ai-agent" && (
-            <div className="rounded-xl bg-[#1d2128] border border-white/[0.09] p-5 flex flex-col gap-4 max-w-2xl">
-              <div>
-                <div className="text-sm font-semibold text-[#e7e9ee]">
-                  Autonomous AI Agent &amp; Log-Spike Triggers
-                </div>
-                <div className="text-xs text-[#7c8494] mt-0.5">
-                  Control whether Log Search error spikes automatically trigger
-                  AI root-cause investigations.
-                </div>
-              </div>
-              {agentConfig ? (
-                <>
-                  <label className="inline-flex items-center gap-2.5 text-xs text-[#e7e9ee] cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={agentConfig.enabled}
-                      onChange={(e) =>
-                        setAgentConfig({
-                          ...agentConfig,
-                          enabled: e.target.checked,
-                        })
-                      }
-                      className="accent-[#5185a5]"
-                    />
-                    <span>Enable Autonomous AI Agent for this team</span>
-                  </label>
-                  <label className="inline-flex items-center gap-2.5 text-xs text-[#e7e9ee] cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={agentConfig.autoTriggerOnLogSpike}
-                      onChange={(e) =>
-                        setAgentConfig({
-                          ...agentConfig,
-                          autoTriggerOnLogSpike: e.target.checked,
-                        })
-                      }
-                      className="accent-[#5185a5]"
-                    />
-                    <span>Auto-trigger investigation on Log Search spikes</span>
-                  </label>
-                  <div>
-                    <button
-                      type="button"
-                      disabled={saving}
-                      onClick={handleSaveAgent}
-                      className="px-4 py-1.5 rounded-lg bg-[#5185a5] text-white text-xs font-semibold cursor-pointer disabled:opacity-50"
-                    >
-                      {saving ? "Saving…" : "Save AI Agent Settings"}
-                    </button>
-                  </div>
-                </>
-              ) : (
-                <div className="text-xs text-[#7c8494]">
-                  AI Agent configuration is unavailable for this team.
-                </div>
-              )}
             </div>
           )}
         </div>

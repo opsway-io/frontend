@@ -53,6 +53,7 @@ import { OpswayTopBar } from "@opsway/shell";
 import { opswayTheme } from "../components/theme";
 import { Sidebar } from "../components/Sidebar";
 import { LogSearchGuide } from "../components/LogSearchGuide";
+import { BillingPanel } from "../components/BillingPanel";
 import { SettingsPanel, SettingsTabId } from "../components/SettingsPanel";
 import { TeamPanel } from "../components/TeamPanel";
 
@@ -141,15 +142,8 @@ export default function Home() {
   const [settingsTab, setSettingsTab] = useState<SettingsTabId>(() => {
     if (typeof window === "undefined") return "general";
     const params = new URLSearchParams(window.location.search);
-    if (params.get("view") === "billing") return "billing";
     const t = params.get("tab");
-    if (
-      t === "general" ||
-      t === "integrations" ||
-      t === "api-keys" ||
-      t === "ai-agent" ||
-      t === "billing"
-    ) {
+    if (t === "general" || t === "integrations" || t === "api-keys") {
       return t;
     }
     return "general";
@@ -590,7 +584,6 @@ export default function Home() {
     },
     onSelectBilling: () => {
       stopLiveTailing();
-      setSettingsTab("billing");
       setViewMode("billing");
     },
     onSelectTeam: () => {
@@ -667,12 +660,13 @@ export default function Home() {
           {/* Main scrollable workspace (mirrors DashboardLayout + Container) */}
           <main className="flex-1 min-w-0 h-full overflow-auto">
           <div className="w-full max-w-[1600px] mx-auto px-4 py-4 md:px-6 md:pt-8 md:pb-12 flex flex-col gap-4">
-            {viewMode === "billing" || viewMode === "settings" ? (
+            {viewMode === "billing" ? (
+              <BillingPanel />
+            ) : viewMode === "settings" ? (
               <SettingsPanel
-                activeTab={viewMode === "billing" ? "billing" : settingsTab}
+                activeTab={settingsTab}
                 onSelectTab={(tab) => {
                   setSettingsTab(tab);
-                  setViewMode(tab === "billing" ? "billing" : "settings");
                 }}
               />
             ) : viewMode === "team" ? (

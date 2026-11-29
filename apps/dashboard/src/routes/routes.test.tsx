@@ -61,6 +61,10 @@ vi.mock("../pages/Dashboard/Info/ProductInfoPage", () => ({
   default: () => <div>Product Info Page</div>,
 }));
 
+vi.mock("../pages/Dashboard/Billing/BillingPage", () => ({
+  default: () => <div>Billing Page</div>,
+}));
+
 const originalHostname = window.location.hostname;
 
 const setHostname = (hostname: string) => {
@@ -180,5 +184,24 @@ describe("Subdomain route boundaries", () => {
       expect(await screen.findByText(expected)).toBeInTheDocument();
       unmount();
     }
+  });
+
+  it("renders standalone BillingPage on /billing and redirects legacy /settings/billing and /settings/usage", async () => {
+    for (const host of [
+      "my.opsway.eu",
+      "monitoring.opsway.eu",
+      "agent-context.opsway.eu",
+    ]) {
+      for (const path of ["/billing", "/settings/billing", "/settings/usage"]) {
+        const { unmount } = renderAt(host, path);
+        expect(await screen.findByText("Billing Page")).toBeInTheDocument();
+        unmount();
+      }
+    }
+  });
+
+  it("redirects legacy /settings/ai-agent to Autonomous Agents on my.opsway.eu", async () => {
+    renderAt("my.opsway.eu", "/settings/ai-agent");
+    expect(await screen.findByText("Agents Page")).toBeInTheDocument();
   });
 });

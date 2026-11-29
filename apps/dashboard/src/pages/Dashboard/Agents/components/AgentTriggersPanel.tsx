@@ -228,7 +228,7 @@ const AgentTriggersPanel: FunctionComponent = () => {
                   {!enabledInSuite && (
                     <Button
                       component={Link}
-                      to="/settings/billing"
+                      to="/billing"
                       size="sm"
                       variant="solid"
                       color="primary"

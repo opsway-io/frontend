@@ -1,4 +1,4 @@
-import { FunctionComponent, lazy, Suspense } from "react";
+import { FunctionComponent, lazy, Suspense, useEffect } from "react";
 import {
   Navigate,
   Outlet,
@@ -57,6 +57,9 @@ const TeamInvitationsTab = lazy(
   () => import("../pages/Dashboard/Team/tabs/InvitationsTab"),
 );
 
+const BillingPage = lazy(
+  () => import("../pages/Dashboard/Billing/BillingPage"),
+);
 const SettingsPage = lazy(
   () => import("../pages/Dashboard/Settings/SettingsPage"),
 );
@@ -68,12 +71,6 @@ const SettingsIntegrationsTab = lazy(
 );
 const SettingsApiKeysTab = lazy(
   () => import("../pages/Dashboard/Settings/tabs/ApiKeysTab"),
-);
-const SettingsAiAgentTab = lazy(
-  () => import("../pages/Dashboard/Settings/tabs/AiAgentTab"),
-);
-const SettingsBillingTab = lazy(
-  () => import("../pages/Dashboard/Settings/tabs/BillingTab"),
 );
 const ServiceCatalogPage = lazy(
   () => import("../pages/Dashboard/Services/ServiceCatalogPage"),
@@ -212,6 +209,14 @@ const DualModeInfoLayout: FunctionComponent = () => {
 const LegacyIncidentRedirect: FunctionComponent = () => {
   const { incidentId } = useParams<{ incidentId: string }>();
   return <Navigate to={incidentId ? `/incidents/${incidentId}` : "/incidents"} replace />;
+};
+
+/** Redirects to an external Opsway subdomain URL (e.g. legacy /settings/ai-agent on product sub-sites). */
+const ExternalRedirect: FunctionComponent<{ to: string }> = ({ to }) => {
+  useEffect(() => {
+    window.location.replace(to);
+  }, [to]);
+  return null;
 };
 
 const Routes: FunctionComponent = () => {
@@ -468,6 +473,16 @@ const Routes: FunctionComponent = () => {
             <Route index element={<Navigate to="people" replace />} />
           </Route>
 
+          {/* Usage & Billing (standalone page) */}
+          <Route
+            path="billing"
+            element={
+              <RestrictedRoute minRole={Role.ADMIN}>
+                <BillingPage />
+              </RestrictedRoute>
+            }
+          />
+
           {/* Settings */}
           <Route
             path="settings"
@@ -480,12 +495,24 @@ const Routes: FunctionComponent = () => {
             <Route path="general" element={<SettingsGeneralTab />} />
             <Route path="integrations" element={<SettingsIntegrationsTab />} />
             <Route path="api-keys" element={<SettingsApiKeysTab />} />
-            <Route path="ai-agent" element={<SettingsAiAgentTab />} />
+            <Route
+              path="ai-agent"
+              element={
+                allowHubRoutes ? (
+                  <Navigate to="/agents?tab=policies" replace />
+                ) : (
+                  <ExternalRedirect to="https://my.opsway.eu/agents?tab=policies" />
+                )
+              }
+            />
             <Route
               path="usage"
-              element={<Navigate to="/settings/billing" replace />}
+              element={<Navigate to="/billing" replace />}
             />
-            <Route path="billing" element={<SettingsBillingTab />} />
+            <Route
+              path="billing"
+              element={<Navigate to="/billing" replace />}
+            />
             <Route index element={<Navigate to="general" replace />} />
           </Route>
 
@@ -500,7 +527,7 @@ const Routes: FunctionComponent = () => {
           />
           <Route
             path="team/subscription"
-            element={<Navigate to="/settings/billing" replace />}
+            element={<Navigate to="/billing" replace />}
           />
           {allowMonitoringRoutes && (
             <Route

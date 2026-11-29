@@ -146,7 +146,7 @@ const BillingTab: FunctionComponent = () => {
 
   const returnUrl =
     typeof window !== "undefined"
-      ? `${window.location.origin}/settings/billing`
+      ? `${window.location.origin}/billing`
       : undefined;
 
   const enforcementByProduct = useMemo(() => {
@@ -303,8 +303,8 @@ const BillingTab: FunctionComponent = () => {
           addonCatalog={getAddonCatalog(scopedProduct)}
           canManageBilling={canManageBilling}
           isBusy={isMutating}
-          hubBillingUrl="https://my.opsway.eu/settings/billing"
-          hubUsageUrl="https://my.opsway.eu/settings/billing"
+          hubBillingUrl="https://my.opsway.eu/billing"
+          hubUsageUrl="https://my.opsway.eu/billing"
           onToggleEnabled={(enabled) => handleToggleProduct(scopedProduct, enabled)}
           onSelectAddonTier={(tier) => handleSelectAddon(scopedProduct, tier)}
           onOpenCustomerPortal={openCustomerPortal}

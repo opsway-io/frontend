@@ -7,11 +7,9 @@ const TABS: RouteTab[] = [
   { label: "General", path: "/settings/general" },
   { label: "Integrations", path: "/settings/integrations" },
   { label: "API Keys", path: "/settings/api-keys" },
-  { label: "AI Agent", path: "/settings/ai-agent" },
-  { label: "Usage & Billing", path: "/settings/billing" },
 ];
 
-/** Team-wide settings. The route is restricted to admins and owners. */
+/** Team-wide workspace settings. The route is restricted to admins and owners. */
 const SettingsPage: FunctionComponent = () => (
   <>
     <Helmet>
@@ -20,7 +18,7 @@ const SettingsPage: FunctionComponent = () => (
 
     <Container
       header="Settings"
-      description="Manage your team's profile, integrations, API keys and billing."
+      description="Manage your workspace profile, webhook integrations, and API keys."
     >
       <RouteTabs tabs={TABS} />
     </Container>

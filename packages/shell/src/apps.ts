@@ -78,7 +78,7 @@ export const SUITE_APPS: SuiteAppMeta[] = [
     shortName: "Billing",
     desc: "Manage Modular Products",
     accentColor: "#d5d9e0",
-    url: "https://my.opsway.eu/settings/billing",
+    url: "https://my.opsway.eu/billing",
     guideUrl: "https://my.opsway.eu/info/hub",
   },
 ];

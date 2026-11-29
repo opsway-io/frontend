@@ -166,7 +166,7 @@ const Sidebar: FunctionComponent<SidebarProps> = ({ variant = "rail" }) => {
           iconColor: "semantic.team",
         },
         {
-          to: "/settings/billing",
+          to: "/billing",
           text: "Usage & Billing",
           icon: <IoCardOutline />,
           iconColor: "warning.400",
@@ -180,7 +180,6 @@ const Sidebar: FunctionComponent<SidebarProps> = ({ variant = "rail" }) => {
         },
         {
           to: "/settings",
-          end: true,
           text: "Platform Settings",
           icon: <IoSettingsOutline />,
           iconColor: "semantic.team",
@@ -203,7 +202,7 @@ const Sidebar: FunctionComponent<SidebarProps> = ({ variant = "rail" }) => {
     label: "Organisation",
     items: [
       {
-        to: "/settings/billing",
+        to: "/billing",
         text: "Usage & Billing",
         icon: <IoCardOutline />,
         iconColor: "warning.400",
@@ -217,7 +216,6 @@ const Sidebar: FunctionComponent<SidebarProps> = ({ variant = "rail" }) => {
       },
       {
         to: "/settings",
-        end: true,
         text: "Settings",
         icon: <IoSettingsOutline />,
         iconColor: "semantic.team",

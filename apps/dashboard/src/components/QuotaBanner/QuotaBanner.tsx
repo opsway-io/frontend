@@ -1,17 +1,32 @@
-import { Alert, Box, Button, Stack, Typography } from "@mui/joy";
+import { Alert, Box, Button, Typography } from "@mui/joy";
 import { FunctionComponent } from "react";
 import { IoWarningOutline } from "react-icons/io5";
-import { Link } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import { useTeamUsage } from "../../hooks/suite.query";
+import { getSubdomainMode } from "../../routes/subdomain";
 
 /**
- * Global top banner shown across the dashboard when any product enters GRACE or THROTTLED state.
+ * Global top banner shown across the dashboard when an active product enters GRACE or THROTTLED state.
+ * Hidden on /billing since the user is already viewing quotas and plan controls.
  */
 const QuotaBanner: FunctionComponent = () => {
+  const location = useLocation();
   const { data: usage } = useTeamUsage("current_cycle");
 
+  if (location.pathname.startsWith("/billing")) return null;
+
+  const subdomainMode = getSubdomainMode();
+  const scopedProduct =
+    subdomainMode === "monitoring"
+      ? "monitoring"
+      : subdomainMode === "agent-context"
+        ? "pantomath"
+        : null;
+
   const activeAlerts = (usage?.enforcement ?? []).filter(
-    (e) => e.state === "THROTTLED" || e.state === "GRACE",
+    (e) =>
+      (e.state === "THROTTLED" || e.state === "GRACE") &&
+      (!scopedProduct || e.product === scopedProduct),
   );
 
   if (activeAlerts.length === 0) return null;
@@ -34,26 +49,16 @@ const QuotaBanner: FunctionComponent = () => {
         gap: 1,
       }}
       endDecorator={
-        <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap flexShrink={0}>
-          <Button
-            size="sm"
-            variant="outlined"
-            color={isThrottled ? "danger" : "warning"}
-            component={Link}
-            to="/billing"
-          >
-            View Usage
-          </Button>
-          <Button
-            size="sm"
-            variant="solid"
-            color={isThrottled ? "danger" : "warning"}
-            component={Link}
-            to="/billing"
-          >
-            Upgrade Plan
-          </Button>
-        </Stack>
+        <Button
+          size="sm"
+          variant="solid"
+          color={isThrottled ? "danger" : "warning"}
+          component={Link}
+          to="/billing"
+          sx={{ flexShrink: 0 }}
+        >
+          Manage Usage &amp; Plan
+        </Button>
       }
     >
       <Box>

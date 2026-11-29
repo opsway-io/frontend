@@ -172,7 +172,7 @@ describe("BillingTab subdomain scoping", () => {
       </MemoryRouter>,
     );
 
-    expect(screen.getByText(/Opsway Monitoring — Billing & Usage/i)).toBeTruthy();
+    expect(screen.getByText(/Opsway Monitoring Plan & Quotas/i)).toBeTruthy();
     expect(screen.getByText("Monitoring Pro")).toBeTruthy();
     expect(screen.getByText("Monitoring Enterprise")).toBeTruthy();
     expect(screen.getByText("Active Monitors")).toBeTruthy();
@@ -191,7 +191,7 @@ describe("BillingTab subdomain scoping", () => {
       </MemoryRouter>,
     );
 
-    expect(screen.getByText(/Agent Context — Billing & Usage/i)).toBeTruthy();
+    expect(screen.getByText(/Agent Context Plan & Quotas/i)).toBeTruthy();
     expect(screen.getByText("Agent Context Pro")).toBeTruthy();
     expect(screen.getByText("Agent Context Enterprise")).toBeTruthy();
     expect(screen.getByText("Indexed Repositories")).toBeTruthy();

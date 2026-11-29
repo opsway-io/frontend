@@ -10,7 +10,7 @@ interface IntegrationField {
 }
 
 const alertDescription = (service: string) =>
-  `Incoming ${service} Webhook URL to receive instant alerts when a monitor or heartbeat goes down.`;
+  `Incoming ${service} Webhook URL to receive alerts across Monitoring, Log Search, and Autonomous Agents.`;
 
 export const INTEGRATION_FIELDS: IntegrationField[] = [
   {
@@ -29,7 +29,7 @@ export const INTEGRATION_FIELDS: IntegrationField[] = [
     key: "telegramChatId",
     label: "Telegram Chat ID",
     description:
-      "Telegram Chat ID to receive instant alerts when a monitor or heartbeat goes down.",
+      "Telegram Chat ID to receive alerts across Monitoring, Log Search, and Autonomous Agents.",
     placeholder: "-1001234567890",
   },
   {
@@ -54,7 +54,7 @@ export const INTEGRATION_FIELDS: IntegrationField[] = [
     key: "webhookUrl",
     label: "Generic Webhook URL",
     description:
-      "Receive instant JSON payloads when a monitor or heartbeat goes down.",
+      "Receive JSON webhook payloads for incidents, log triggers, and agent notifications.",
     placeholder: "https://example.com/webhook",
   },
 ];

@@ -150,7 +150,7 @@ const BillingTab: FunctionComponent = () => {
       : undefined;
 
   const enforcementByProduct = useMemo(() => {
-    const map: Partial<Record<BillingProductSlug, TeamUsageResponse["enforcement"][number]>> = {};
+    const map: Partial<Record<BillingProductSlug, NonNullable<TeamUsageResponse["enforcement"]>[number]>> = {};
     for (const item of usageData?.enforcement ?? []) {
       map[item.product] = item;
     }

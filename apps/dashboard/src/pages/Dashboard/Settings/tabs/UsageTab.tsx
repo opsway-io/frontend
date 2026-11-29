@@ -522,15 +522,17 @@ const UsageTab: FunctionComponent<UsageTabProps> = ({ embedded = false }) => {
           variant="soft"
           startDecorator={<IoWarningOutline size={20} />}
           endDecorator={
-            <Button
-              size="sm"
-              variant="solid"
-              color={highUtilizationQuotas.some((q) => q.status === "critical") ? "danger" : "warning"}
-              component={Link}
-              to="/billing"
-            >
-              Upgrade Plan
-            </Button>
+            !embedded ? (
+              <Button
+                size="sm"
+                variant="solid"
+                color={highUtilizationQuotas.some((q) => q.status === "critical") ? "danger" : "warning"}
+                component={Link}
+                to="/billing"
+              >
+                Upgrade Plan
+              </Button>
+            ) : undefined
           }
         >
           <Box>
@@ -1096,7 +1098,7 @@ const UsageTab: FunctionComponent<UsageTabProps> = ({ embedded = false }) => {
               <Typography level="body-xs" textColor="text.secondary">
                 {usage.overage?.eligible
                   ? "Paid plans include a 72h / +15% grace buffer. Enable Pay-As-You-Go to stay unthrottled past quota with an optional monthly spend cap."
-                  : "Free plan includes a 24h / +10% grace buffer, then switches to zero-data-loss protection (cold log spillover, read-only Agent Context, BYO-LLM fallback). Upgrade to Team to unlock Pay-As-You-Go overages."}
+                  : "Free plan includes a 24h / +10% grace buffer, then switches to zero-data-loss protection (cold log spillover, read-only Agent Context, BYO-LLM fallback). Upgrade to Pro to unlock Pay-As-You-Go overages."}
               </Typography>
             </Box>
           </Stack>
@@ -1116,8 +1118,8 @@ const UsageTab: FunctionComponent<UsageTabProps> = ({ embedded = false }) => {
                 <Input
                   size="sm"
                   type="number"
-                  placeholder="Optional cap ($)"
-                  startDecorator="$"
+                  placeholder="Optional cap (€)"
+                  startDecorator="€"
                   value={spendCapDollars}
                   onChange={(e) => setDraftSpendCap(e.target.value)}
                   sx={{ width: 150 }}
@@ -1133,6 +1135,15 @@ const UsageTab: FunctionComponent<UsageTabProps> = ({ embedded = false }) => {
                 Save Policy
               </Button>
             </Stack>
+          ) : embedded ? (
+            <Button
+              size="sm"
+              variant="soft"
+              color="primary"
+              onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
+            >
+              Upgrade for Pay-As-You-Go
+            </Button>
           ) : (
             <Button
               size="sm"
@@ -1189,8 +1200,7 @@ const UsageTab: FunctionComponent<UsageTabProps> = ({ embedded = false }) => {
 
         <Typography level="body-xs" textColor="text.tertiary">
           Pay-as-you-go rates: €0.50 / GB Log-Search · €0.25 / Managed AI run · €1.00 / Monitor · €10.00 / Agent Context product.
-          {(!scopedProduct || scopedProduct === "log_search") &&
-          enforcementByProduct.log_search?.state === "THROTTLED"
+          {!scopedProduct && enforcementByProduct.log_search?.state === "THROTTLED"
             ? " Excess logs are currently preserved in cold storage."
             : ""}
         </Typography>

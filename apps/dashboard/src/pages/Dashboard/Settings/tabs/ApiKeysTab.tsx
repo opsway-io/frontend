@@ -14,7 +14,7 @@ const ApiKeysTab: FunctionComponent = () => {
     <>
       <SettingsCard
         title="API Keys"
-        description="Manage API keys to access Opsway programmatically or to scrape metrics using Prometheus."
+        description="Manage API keys for programmatic access, OTLP log ingestion, Agent Context & Unified MCP, and Prometheus metrics."
         headerAction={
           <Button
             startDecorator={<IoAdd />}

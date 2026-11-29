@@ -160,12 +160,6 @@ const Sidebar: FunctionComponent<SidebarProps> = ({ variant = "rail" }) => {
       label: "Suite Governance",
       items: [
         {
-          to: "/team",
-          text: "Team & Access",
-          icon: <AiOutlineTeam />,
-          iconColor: "semantic.team",
-        },
-        {
           to: "/billing",
           text: "Usage & Billing",
           icon: <IoCardOutline />,
@@ -173,17 +167,23 @@ const Sidebar: FunctionComponent<SidebarProps> = ({ variant = "rail" }) => {
           minRole: Role.ADMIN,
         },
         {
+          to: "/team",
+          text: "Team & Access",
+          icon: <AiOutlineTeam />,
+          iconColor: "semantic.team",
+        },
+        {
+          to: "/settings",
+          text: "Workspace Settings",
+          icon: <IoSettingsOutline />,
+          iconColor: "semantic.team",
+          minRole: Role.ADMIN,
+        },
+        {
           to: "/account",
           text: "Account & Security",
           icon: <IoPersonOutline />,
           iconColor: "text.secondary",
-        },
-        {
-          to: "/settings",
-          text: "Platform Settings",
-          icon: <IoSettingsOutline />,
-          iconColor: "semantic.team",
-          minRole: Role.ADMIN,
         },
         {
           to: "/platform/products",

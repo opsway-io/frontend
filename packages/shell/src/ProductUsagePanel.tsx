@@ -646,15 +646,15 @@ export function ProductBillingShell({
         }}
       >
         <div>
-          <h2 style={{ margin: 0, fontSize: 20, fontWeight: 600 }}>
-            {title} — Billing &amp; Usage
+          <h2 style={{ margin: 0, fontSize: 18, fontWeight: 600 }}>
+            {title} Plan &amp; Quotas
           </h2>
           <p style={{ margin: "4px 0 0", fontSize: 13, color: SURFACE.textSecondary }}>
-            Current {title} tier: <strong>{activeTier}</strong>
+            Current tier: <strong>{activeTier}</strong>
             {entitlement?.source === "ADDON"
               ? " (Product Add-on)"
               : ` (via ${teamPlan} Suite)`}
-            . Manage {title} plan and quotas below.
+            . {description}
           </p>
         </div>
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>

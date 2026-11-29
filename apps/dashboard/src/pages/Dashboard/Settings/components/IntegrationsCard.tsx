@@ -1,15 +1,21 @@
 import {
+  Alert,
   Button,
   FormControl,
   FormHelperText,
   FormLabel,
   Input,
+  Stack,
+  Typography,
 } from "@mui/joy";
 import { enqueueSnackbar } from "notistack";
 import { FormEvent, FunctionComponent, useState } from "react";
+import { IoSparklesOutline } from "react-icons/io5";
+import { Link } from "react-router-dom";
 import { IGetTeamResponse } from "../../../../api/endpoints/teams";
 import SettingsCard from "../../../../components/SettingsCard/SettingsCard";
 import { useMutateCurrentTeam } from "../../../../hooks/team.query";
+import { getSubdomainMode } from "../../../../routes/subdomain";
 import { INTEGRATION_FIELDS, IntegrationKey } from "../integrationFields";
 import { toTeamUpdateRequest } from "../teamUpdateRequest";
 
@@ -53,32 +59,71 @@ const IntegrationsCard: FunctionComponent<IntegrationsCardProps> = ({
     });
   };
 
+  const subdomainMode = getSubdomainMode();
+  const isHubOrLocal = subdomainMode === "hub" || subdomainMode === "local";
+
   return (
-    <form onSubmit={handleSubmit}>
-      <SettingsCard
-        title="Notification integrations"
-        description="Connect your team to chat tools and webhooks to receive alerts when a monitor or heartbeat goes down."
-        actions={
-          <Button type="submit" disabled={!changed} loading={isPending}>
-            Save
-          </Button>
+    <Stack spacing={2}>
+      <form onSubmit={handleSubmit}>
+        <SettingsCard
+          title="Notification integrations"
+          description="Connect your workspace to chat tools and webhooks shared across Monitoring, Log Search, and Autonomous Agents."
+          actions={
+            <Button type="submit" disabled={!changed} loading={isPending}>
+              Save
+            </Button>
+          }
+        >
+          {INTEGRATION_FIELDS.map((field) => (
+            <FormControl key={field.key}>
+              <FormLabel>{field.label}</FormLabel>
+              <Input
+                value={values[field.key]}
+                placeholder={field.placeholder}
+                onChange={(e) =>
+                  setValues((prev) => ({ ...prev, [field.key]: e.target.value }))
+                }
+              />
+              <FormHelperText>{field.description}</FormHelperText>
+            </FormControl>
+          ))}
+        </SettingsCard>
+      </form>
+
+      <Alert
+        variant="soft"
+        color="neutral"
+        startDecorator={<IoSparklesOutline size={18} />}
+        endDecorator={
+          isHubOrLocal ? (
+            <Button
+              size="sm"
+              variant="outlined"
+              color="neutral"
+              component={Link}
+              to="/agents?tab=policies"
+            >
+              Agent Policies
+            </Button>
+          ) : (
+            <Button
+              size="sm"
+              variant="outlined"
+              color="neutral"
+              component="a"
+              href="https://my.opsway.eu/agents?tab=policies"
+            >
+              Agent Policies ↗
+            </Button>
+          )
         }
       >
-        {INTEGRATION_FIELDS.map((field) => (
-          <FormControl key={field.key}>
-            <FormLabel>{field.label}</FormLabel>
-            <Input
-              value={values[field.key]}
-              placeholder={field.placeholder}
-              onChange={(e) =>
-                setValues((prev) => ({ ...prev, [field.key]: e.target.value }))
-              }
-            />
-            <FormHelperText>{field.description}</FormHelperText>
-          </FormControl>
-        ))}
-      </SettingsCard>
-    </form>
+        <Typography level="body-xs" textColor="text.secondary">
+          Looking for AI SRE execution mode, BYOA webhooks, or autonomy policies? Manage them in{" "}
+          <strong>Autonomous Agents</strong>.
+        </Typography>
+      </Alert>
+    </Stack>
   );
 };
 

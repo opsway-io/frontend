@@ -16,8 +16,81 @@ interface TeamDetails {
   displayName?: string;
   slackWebhookUrl?: string | null;
   discordWebhookUrl?: string | null;
+  telegramChatId?: string | null;
+  datadogWebhookUrl?: string | null;
+  newRelicWebhookUrl?: string | null;
+  microsoftTeamsWebhookUrl?: string | null;
   webhookUrl?: string | null;
 }
+
+type IntegrationKey = Exclude<keyof TeamDetails, "id" | "name" | "displayName">;
+
+interface IntegrationField {
+  key: IntegrationKey;
+  label: string;
+  type: "url" | "text";
+  placeholder: string;
+  description: string;
+}
+
+const INTEGRATION_FIELDS: IntegrationField[] = [
+  {
+    key: "slackWebhookUrl",
+    label: "Slack Webhook URL",
+    type: "url",
+    placeholder: "https://hooks.slack.com/services/…",
+    description:
+      "Incoming Slack Webhook URL to receive alerts across Monitoring, Log Search, and Autonomous Agents.",
+  },
+  {
+    key: "discordWebhookUrl",
+    label: "Discord Webhook URL",
+    type: "url",
+    placeholder: "https://discord.com/api/webhooks/…",
+    description:
+      "Incoming Discord Webhook URL to receive alerts across Monitoring, Log Search, and Autonomous Agents.",
+  },
+  {
+    key: "telegramChatId",
+    label: "Telegram Chat ID",
+    type: "text",
+    placeholder: "-1001234567890",
+    description:
+      "Telegram Chat ID to receive alerts across Monitoring, Log Search, and Autonomous Agents.",
+  },
+  {
+    key: "datadogWebhookUrl",
+    label: "Datadog Webhook URL",
+    type: "url",
+    placeholder: "https://…",
+    description:
+      "Incoming Datadog Webhook URL to receive alerts across Monitoring, Log Search, and Autonomous Agents.",
+  },
+  {
+    key: "newRelicWebhookUrl",
+    label: "New Relic Webhook URL",
+    type: "url",
+    placeholder: "https://…",
+    description:
+      "Incoming New Relic Webhook URL to receive alerts across Monitoring, Log Search, and Autonomous Agents.",
+  },
+  {
+    key: "microsoftTeamsWebhookUrl",
+    label: "Microsoft Teams Webhook URL",
+    type: "url",
+    placeholder: "https://…webhook.office.com/…",
+    description:
+      "Incoming Microsoft Teams Webhook URL to receive alerts across Monitoring, Log Search, and Autonomous Agents.",
+  },
+  {
+    key: "webhookUrl",
+    label: "Generic Webhook URL",
+    type: "url",
+    placeholder: "https://example.com/webhook",
+    description:
+      "Receive JSON webhook payloads for incidents, log triggers, and agent notifications.",
+  },
+];
 
 interface ApiKeyItem {
   id: number;
@@ -38,14 +111,23 @@ export function SettingsPanel({ activeTab, onSelectTab }: SettingsPanelProps) {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [teamId, setTeamId] = useState<number | null>(null);
+  const [myRole, setMyRole] = useState<string>("MEMBER");
   const [team, setTeam] = useState<TeamDetails | null>(null);
   const [displayName, setDisplayName] = useState("");
-  const [slackWebhook, setSlackWebhook] = useState("");
-  const [discordWebhook, setDiscordWebhook] = useState("");
-  const [genericWebhook, setGenericWebhook] = useState("");
+  const [integrations, setIntegrations] = useState<Record<IntegrationKey, string>>({
+    slackWebhookUrl: "",
+    discordWebhookUrl: "",
+    telegramChatId: "",
+    datadogWebhookUrl: "",
+    newRelicWebhookUrl: "",
+    microsoftTeamsWebhookUrl: "",
+    webhookUrl: "",
+  });
   const [apiKeys, setApiKeys] = useState<ApiKeyItem[]>([]);
   const [newKeyName, setNewKeyName] = useState("");
   const [createdKeySecret, setCreatedKeySecret] = useState<string | null>(null);
+
+  const canManageSettings = myRole === "OWNER" || myRole === "ADMIN";
 
   const fetchSettings = useCallback(async () => {
     const session = await resolveOpswaySession();
@@ -53,26 +135,33 @@ export function SettingsPanel({ activeTab, onSelectTab }: SettingsPanelProps) {
       return {
         error: session.error,
         teamId: null as number | null,
+        myRole: "MEMBER",
         team: null as TeamDetails | null,
         apiKeys: [] as ApiKeyItem[],
       };
     }
 
+    const role = (session.team?.role ?? "MEMBER").toUpperCase();
+    const isAdminOrOwner = role === "OWNER" || role === "ADMIN";
+
     const [teamRes, keysRes] = await Promise.all([
       fetch(`${OPSWAY_API_URL}/v1/teams/${session.teamId}`, {
         credentials: "include",
       }),
-      fetch(`${OPSWAY_API_URL}/v1/teams/${session.teamId}/api-keys`, {
-        credentials: "include",
-      }),
+      isAdminOrOwner
+        ? fetch(`${OPSWAY_API_URL}/v1/teams/${session.teamId}/api-keys`, {
+            credentials: "include",
+          })
+        : Promise.resolve(null),
     ]);
 
     const teamJson = teamRes.ok ? ((await teamRes.json()) as TeamDetails) : null;
-    const keysJson = keysRes.ok ? await keysRes.json() : {};
+    const keysJson = keysRes && keysRes.ok ? await keysRes.json() : {};
 
     return {
       error: null as string | null,
       teamId: session.teamId,
+      myRole: role,
       team: teamJson,
       apiKeys: (keysJson?.apiKeys ?? keysJson ?? []) as ApiKeyItem[],
     };
@@ -82,11 +171,18 @@ export function SettingsPanel({ activeTab, onSelectTab }: SettingsPanelProps) {
     (res: Awaited<ReturnType<typeof fetchSettings>>) => {
       setError(res.error);
       setTeamId(res.teamId);
+      setMyRole(res.myRole);
       setTeam(res.team);
       setDisplayName(res.team?.displayName || res.team?.name || "");
-      setSlackWebhook(res.team?.slackWebhookUrl || "");
-      setDiscordWebhook(res.team?.discordWebhookUrl || "");
-      setGenericWebhook(res.team?.webhookUrl || "");
+      setIntegrations({
+        slackWebhookUrl: res.team?.slackWebhookUrl || "",
+        discordWebhookUrl: res.team?.discordWebhookUrl || "",
+        telegramChatId: res.team?.telegramChatId || "",
+        datadogWebhookUrl: res.team?.datadogWebhookUrl || "",
+        newRelicWebhookUrl: res.team?.newRelicWebhookUrl || "",
+        microsoftTeamsWebhookUrl: res.team?.microsoftTeamsWebhookUrl || "",
+        webhookUrl: res.team?.webhookUrl || "",
+      });
       setApiKeys(Array.isArray(res.apiKeys) ? res.apiKeys : []);
     },
     [],
@@ -131,26 +227,32 @@ export function SettingsPanel({ activeTab, onSelectTab }: SettingsPanelProps) {
 
   const handleSaveTeam = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!teamId) return;
+    if (!teamId || !canManageSettings) return;
     setSaving(true);
     setNotice(null);
     setError(null);
     try {
+      // PUT /v1/teams/:id replaces all fields; preserve every field from current team state.
       const res = await fetch(`${OPSWAY_API_URL}/v1/teams/${teamId}`, {
         method: "PUT",
         credentials: "include",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           displayName: displayName.trim(),
-          slackWebhookUrl: slackWebhook.trim() || null,
-          discordWebhookUrl: discordWebhook.trim() || null,
-          webhookUrl: genericWebhook.trim() || null,
+          slackWebhookUrl: integrations.slackWebhookUrl.trim() || undefined,
+          discordWebhookUrl: integrations.discordWebhookUrl.trim() || undefined,
+          telegramChatId: integrations.telegramChatId.trim() || undefined,
+          datadogWebhookUrl: integrations.datadogWebhookUrl.trim() || undefined,
+          newRelicWebhookUrl: integrations.newRelicWebhookUrl.trim() || undefined,
+          microsoftTeamsWebhookUrl:
+            integrations.microsoftTeamsWebhookUrl.trim() || undefined,
+          webhookUrl: integrations.webhookUrl.trim() || undefined,
         }),
       });
       if (!res.ok) {
         throw new Error(`Failed to update settings (${res.status})`);
       }
-      setNotice("Team settings saved.");
+      setNotice("Workspace settings saved.");
       await reload();
     } catch (err) {
       setError(
@@ -163,7 +265,7 @@ export function SettingsPanel({ activeTab, onSelectTab }: SettingsPanelProps) {
 
   const handleCreateApiKey = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!teamId || !newKeyName.trim()) return;
+    if (!teamId || !newKeyName.trim() || !canManageSettings) return;
     setSaving(true);
     setNotice(null);
     setError(null);
@@ -196,7 +298,7 @@ export function SettingsPanel({ activeTab, onSelectTab }: SettingsPanelProps) {
   };
 
   const handleDeleteApiKey = async (keyId: number) => {
-    if (!teamId) return;
+    if (!teamId || !canManageSettings) return;
     setSaving(true);
     setNotice(null);
     setError(null);
@@ -266,6 +368,12 @@ export function SettingsPanel({ activeTab, onSelectTab }: SettingsPanelProps) {
         </div>
       ) : (
         <div className="flex flex-col gap-4">
+          {!canManageSettings && (
+            <div className="px-4 py-2.5 rounded-lg bg-white/[0.05] border border-white/10 text-[#a3aab7] text-xs">
+              Only workspace admins and owners can modify settings or manage API
+              keys.
+            </div>
+          )}
           {notice && (
             <div className="px-4 py-2.5 rounded-lg bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-xs">
               {notice}
@@ -284,11 +392,28 @@ export function SettingsPanel({ activeTab, onSelectTab }: SettingsPanelProps) {
             >
               <div>
                 <div className="text-sm font-semibold text-[#e7e9ee]">
-                  Team Profile
+                  Team name
                 </div>
                 <div className="text-xs text-[#7c8494] mt-0.5">
-                  Workspace slug: <code>{team?.name}</code>
+                  The team slug cannot be changed and is used in URLs. The
+                  display name is visible across Opsway.
                 </div>
+              </div>
+              <div className="flex flex-col gap-1.5">
+                <label
+                  htmlFor="settings-team-slug"
+                  className="text-xs text-[#a3aab7]"
+                >
+                  Team slug
+                </label>
+                <input
+                  id="settings-team-slug"
+                  type="text"
+                  value={team?.name || ""}
+                  disabled
+                  readOnly
+                  className="bg-[#14171c] border border-white/[0.06] rounded-lg px-3 py-2 text-xs text-[#7c8494] outline-none"
+                />
               </div>
               <div className="flex flex-col gap-1.5">
                 <label
@@ -300,128 +425,140 @@ export function SettingsPanel({ activeTab, onSelectTab }: SettingsPanelProps) {
                 <input
                   id="settings-display-name"
                   type="text"
+                  disabled={!canManageSettings}
                   value={displayName}
                   onChange={(e) => setDisplayName(e.target.value)}
-                  className="bg-[#161920] border border-white/10 rounded-lg px-3 py-2 text-xs text-[#e7e9ee] outline-none"
+                  className="bg-[#161920] border border-white/10 rounded-lg px-3 py-2 text-xs text-[#e7e9ee] outline-none disabled:opacity-60"
                 />
               </div>
-              <div>
-                <button
-                  type="submit"
-                  disabled={saving}
-                  className="px-4 py-1.5 rounded-lg bg-[#5185a5] text-white text-xs font-semibold cursor-pointer disabled:opacity-50"
-                >
-                  {saving ? "Saving…" : "Save Changes"}
-                </button>
-              </div>
+              {canManageSettings && (
+                <div className="flex items-center justify-between gap-3 pt-1">
+                  <span className="text-xs text-[#7c8494]">
+                    Avatar &amp; ownership transfer can be managed on{" "}
+                    <a
+                      href="https://my.opsway.eu/settings/general"
+                      className="text-[#6ba0c2] hover:underline"
+                    >
+                      Opsway Hub ↗
+                    </a>
+                  </span>
+                  <button
+                    type="submit"
+                    disabled={saving}
+                    className="px-4 py-1.5 rounded-lg bg-[#5185a5] text-white text-xs font-semibold cursor-pointer disabled:opacity-50"
+                  >
+                    {saving ? "Saving…" : "Save"}
+                  </button>
+                </div>
+              )}
             </form>
           )}
 
           {activeTab === "integrations" && (
-            <form
-              onSubmit={handleSaveTeam}
-              className="rounded-xl bg-[#1d2128] border border-white/[0.09] p-5 flex flex-col gap-4 max-w-2xl"
-            >
-              <div>
-                <div className="text-sm font-semibold text-[#e7e9ee]">
-                  Webhook &amp; Notification Integrations
+            <div className="flex flex-col gap-4 max-w-2xl">
+              <form
+                onSubmit={handleSaveTeam}
+                className="rounded-xl bg-[#1d2128] border border-white/[0.09] p-5 flex flex-col gap-4"
+              >
+                <div>
+                  <div className="text-sm font-semibold text-[#e7e9ee]">
+                    Notification integrations
+                  </div>
+                  <div className="text-xs text-[#7c8494] mt-0.5">
+                    Connect your workspace to chat tools and webhooks shared
+                    across Monitoring, Log Search, and Autonomous Agents.
+                  </div>
                 </div>
-                <div className="text-xs text-[#7c8494] mt-0.5">
-                  Configure outbound webhooks shared across Log Search alerts
-                  and Opsway incidents.
-                </div>
-              </div>
-              <div className="flex flex-col gap-1.5">
-                <label
-                  htmlFor="settings-slack-webhook"
-                  className="text-xs text-[#a3aab7]"
+                {INTEGRATION_FIELDS.map((field) => (
+                  <div key={field.key} className="flex flex-col gap-1.5">
+                    <label
+                      htmlFor={`settings-${field.key}`}
+                      className="text-xs font-medium text-[#e7e9ee]"
+                    >
+                      {field.label}
+                    </label>
+                    <input
+                      id={`settings-${field.key}`}
+                      type={field.type}
+                      disabled={!canManageSettings}
+                      placeholder={field.placeholder}
+                      value={integrations[field.key]}
+                      onChange={(e) =>
+                        setIntegrations((prev) => ({
+                          ...prev,
+                          [field.key]: e.target.value,
+                        }))
+                      }
+                      className="bg-[#161920] border border-white/10 rounded-lg px-3 py-2 text-xs text-[#e7e9ee] outline-none disabled:opacity-60"
+                    />
+                    <span className="text-[11px] text-[#7c8494]">
+                      {field.description}
+                    </span>
+                  </div>
+                ))}
+                {canManageSettings && (
+                  <div className="flex justify-end">
+                    <button
+                      type="submit"
+                      disabled={saving}
+                      className="px-4 py-1.5 rounded-lg bg-[#5185a5] text-white text-xs font-semibold cursor-pointer disabled:opacity-50"
+                    >
+                      {saving ? "Saving…" : "Save"}
+                    </button>
+                  </div>
+                )}
+              </form>
+
+              <div className="rounded-xl bg-[#1d2128]/70 border border-white/[0.08] px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+                <span className="text-xs text-[#a3aab7]">
+                  Looking for AI SRE execution mode, log-spike auto-triggers, or
+                  autonomy policies? Manage them in{" "}
+                  <strong className="text-[#e7e9ee]">Autonomous Agents</strong>.
+                </span>
+                <a
+                  href="https://my.opsway.eu/agents?tab=policies"
+                  className="px-3 py-1.5 rounded-lg border border-white/15 text-xs font-medium text-[#e7e9ee] hover:bg-white/[0.06] no-underline shrink-0"
                 >
-                  Slack Webhook URL
-                </label>
-                <input
-                  id="settings-slack-webhook"
-                  type="url"
-                  placeholder="https://hooks.slack.com/services/..."
-                  value={slackWebhook}
-                  onChange={(e) => setSlackWebhook(e.target.value)}
-                  className="bg-[#161920] border border-white/10 rounded-lg px-3 py-2 text-xs text-[#e7e9ee] outline-none"
-                />
+                  Agent Policies ↗
+                </a>
               </div>
-              <div className="flex flex-col gap-1.5">
-                <label
-                  htmlFor="settings-discord-webhook"
-                  className="text-xs text-[#a3aab7]"
-                >
-                  Discord Webhook URL
-                </label>
-                <input
-                  id="settings-discord-webhook"
-                  type="url"
-                  placeholder="https://discord.com/api/webhooks/..."
-                  value={discordWebhook}
-                  onChange={(e) => setDiscordWebhook(e.target.value)}
-                  className="bg-[#161920] border border-white/10 rounded-lg px-3 py-2 text-xs text-[#e7e9ee] outline-none"
-                />
-              </div>
-              <div className="flex flex-col gap-1.5">
-                <label
-                  htmlFor="settings-generic-webhook"
-                  className="text-xs text-[#a3aab7]"
-                >
-                  Generic Webhook URL
-                </label>
-                <input
-                  id="settings-generic-webhook"
-                  type="url"
-                  placeholder="https://example.com/webhook"
-                  value={genericWebhook}
-                  onChange={(e) => setGenericWebhook(e.target.value)}
-                  className="bg-[#161920] border border-white/10 rounded-lg px-3 py-2 text-xs text-[#e7e9ee] outline-none"
-                />
-              </div>
-              <div>
-                <button
-                  type="submit"
-                  disabled={saving}
-                  className="px-4 py-1.5 rounded-lg bg-[#5185a5] text-white text-xs font-semibold cursor-pointer disabled:opacity-50"
-                >
-                  {saving ? "Saving…" : "Save Integrations"}
-                </button>
-              </div>
-            </form>
+            </div>
           )}
 
           {activeTab === "api-keys" && (
             <div className="flex flex-col gap-4 max-w-3xl">
-              <form
-                onSubmit={handleCreateApiKey}
-                className="rounded-xl bg-[#1d2128] border border-white/[0.09] p-4 flex flex-wrap items-end gap-3"
-              >
-                <div className="flex flex-col gap-1 flex-1 min-w-[220px]">
-                  <label
-                    htmlFor="settings-new-apikey"
-                    className="text-xs text-[#a3aab7]"
-                  >
-                    Create API key (used for Log Search ingestion &amp; MCP)
-                  </label>
-                  <input
-                    id="settings-new-apikey"
-                    type="text"
-                    required
-                    placeholder="e.g. prod-log-shipper"
-                    value={newKeyName}
-                    onChange={(e) => setNewKeyName(e.target.value)}
-                    className="bg-[#161920] border border-white/10 rounded-lg px-3 py-1.5 text-xs text-[#e7e9ee] outline-none"
-                  />
-                </div>
-                <button
-                  type="submit"
-                  disabled={saving}
-                  className="px-4 py-1.5 rounded-lg bg-[#5185a5] text-white text-xs font-semibold cursor-pointer disabled:opacity-50"
+              {canManageSettings && (
+                <form
+                  onSubmit={handleCreateApiKey}
+                  className="rounded-xl bg-[#1d2128] border border-white/[0.09] p-4 flex flex-wrap items-end gap-3"
                 >
-                  {saving ? "Creating…" : "Create Key"}
-                </button>
-              </form>
+                  <div className="flex flex-col gap-1 flex-1 min-w-[220px]">
+                    <label
+                      htmlFor="settings-new-apikey"
+                      className="text-xs text-[#a3aab7]"
+                    >
+                      Create API key (OTLP log ingestion, Unified MCP &amp;
+                      programmatic access)
+                    </label>
+                    <input
+                      id="settings-new-apikey"
+                      type="text"
+                      required
+                      placeholder="e.g. prod-log-shipper"
+                      value={newKeyName}
+                      onChange={(e) => setNewKeyName(e.target.value)}
+                      className="bg-[#161920] border border-white/10 rounded-lg px-3 py-1.5 text-xs text-[#e7e9ee] outline-none"
+                    />
+                  </div>
+                  <button
+                    type="submit"
+                    disabled={saving}
+                    className="px-4 py-1.5 rounded-lg bg-[#5185a5] text-white text-xs font-semibold cursor-pointer disabled:opacity-50"
+                  >
+                    {saving ? "Creating…" : "Create new key"}
+                  </button>
+                </form>
+              )}
 
               {createdKeySecret && (
                 <div className="p-4 rounded-xl bg-amber-500/15 border border-amber-500/35 text-xs text-amber-200">
@@ -440,19 +577,23 @@ export function SettingsPanel({ activeTab, onSelectTab }: SettingsPanelProps) {
                     <tr className="border-b border-white/[0.08] text-[#7c8494]">
                       <th className="py-3 px-4 font-medium">Name</th>
                       <th className="py-3 px-4 font-medium">Prefix</th>
-                      <th className="py-3 px-4 font-medium text-right">
-                        Action
-                      </th>
+                      {canManageSettings && (
+                        <th className="py-3 px-4 font-medium text-right">
+                          Action
+                        </th>
+                      )}
                     </tr>
                   </thead>
                   <tbody>
                     {apiKeys.length === 0 ? (
                       <tr>
                         <td
-                          colSpan={3}
+                          colSpan={canManageSettings ? 3 : 2}
                           className="py-6 px-4 text-center text-[#7c8494]"
                         >
-                          No API keys created yet.
+                          {canManageSettings
+                            ? "No API keys created yet."
+                            : "API keys are only visible to workspace admins and owners."}
                         </td>
                       </tr>
                     ) : (
@@ -465,16 +606,18 @@ export function SettingsPanel({ activeTab, onSelectTab }: SettingsPanelProps) {
                           <td className="py-3 px-4 text-[#a3aab7]">
                             <code>{k.prefix || "opsway_…"}</code>
                           </td>
-                          <td className="py-3 px-4 text-right">
-                            <button
-                              type="button"
-                              disabled={saving}
-                              onClick={() => handleDeleteApiKey(k.id)}
-                              className="px-2.5 py-1 rounded-md border border-red-500/30 text-red-300 text-[11px] bg-transparent cursor-pointer hover:bg-red-500/10"
-                            >
-                              Revoke
-                            </button>
-                          </td>
+                          {canManageSettings && (
+                            <td className="py-3 px-4 text-right">
+                              <button
+                                type="button"
+                                disabled={saving}
+                                onClick={() => handleDeleteApiKey(k.id)}
+                                className="px-2.5 py-1 rounded-md border border-red-500/30 text-red-300 text-[11px] bg-transparent cursor-pointer hover:bg-red-500/10"
+                              >
+                                Revoke
+                              </button>
+                            </td>
+                          )}
                         </tr>
                       ))
                     )}

@@ -148,6 +148,52 @@ export default function Home() {
     }
     return "general";
   });
+
+  // Keep browser URL synchronized with viewMode & settingsTab so refreshes and bookmarks preserve navigation state.
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const params = new URLSearchParams(window.location.search);
+    if (viewMode === "logs") {
+      params.delete("view");
+      params.delete("tab");
+    } else if (viewMode === "settings") {
+      params.set("view", "settings");
+      params.set("tab", settingsTab);
+    } else {
+      params.set("view", viewMode);
+      params.delete("tab");
+    }
+    const qs = params.toString();
+    const nextUrl = `${window.location.pathname}${qs ? `?${qs}` : ""}`;
+    if (nextUrl !== `${window.location.pathname}${window.location.search}`) {
+      window.history.replaceState(null, "", nextUrl);
+    }
+  }, [viewMode, settingsTab]);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const handlePopState = () => {
+      const params = new URLSearchParams(window.location.search);
+      const v = params.get("view");
+      if (
+        v === "guide" ||
+        v === "billing" ||
+        v === "team" ||
+        v === "settings" ||
+        v === "dashboard"
+      ) {
+        setViewMode(v);
+      } else {
+        setViewMode("logs");
+      }
+      const t = params.get("tab");
+      if (t === "general" || t === "integrations" || t === "api-keys") {
+        setSettingsTab(t);
+      }
+    };
+    window.addEventListener("popstate", handlePopState);
+    return () => window.removeEventListener("popstate", handlePopState);
+  }, []);
   const [expandedLogId, setExpandedLogId] = useState<string | number | null>(null);
 
   // Live Tailing

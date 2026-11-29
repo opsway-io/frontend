@@ -608,7 +608,7 @@ export default function Home() {
   return (
     <ThemeProvider theme={opswayTheme}>
       <CssBaseline />
-      <div className="flex flex-col h-screen w-screen overflow-hidden bg-[#14171c] text-[#e7e9ee] antialiased">
+      <div className="flex flex-col h-dvh w-full overflow-hidden bg-[#14171c] text-[#e7e9ee] antialiased">
         {/* Global Opsway Suite TopBar */}
         <OpswayTopBar
           currentApp="logs"
@@ -716,7 +716,7 @@ export default function Home() {
                 </Typography>
               </div>
 
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <Button
                   variant="outlined"
                   onClick={(e) => setSavedQueriesAnchor(e.currentTarget)}
@@ -1039,16 +1039,114 @@ export default function Home() {
 
             {/* Results Display Area */}
             {viewMode === "logs" ? (
-              <TableContainer
-                component={Paper}
-                sx={{
-                  bgcolor: "#191c22",
-                  border: "1px solid rgba(255, 255, 255, 0.08)",
-                  borderRadius: "14px",
-                  maxHeight: "calc(100vh - 320px)",
-                  overflow: "auto",
-                }}
-              >
+              <>
+                {/* Mobile Card List (< md) so messages are immediately readable on phones */}
+                <div className="flex flex-col gap-2 md:hidden">
+                  {logs.length === 0 ? (
+                    <Paper
+                      elevation={0}
+                      sx={{
+                        bgcolor: "#191c22",
+                        border: "1px solid rgba(255, 255, 255, 0.08)",
+                        borderRadius: "14px",
+                        p: 4,
+                        textAlign: "center",
+                      }}
+                    >
+                      <Typography
+                        variant="body2"
+                        sx={{ color: "#7c8494", mb: 1.5 }}
+                      >
+                        {isLive
+                          ? "Awaiting live incoming stream events..."
+                          : "No logs found matching your query or time window."}
+                      </Typography>
+                      {!isLive && (
+                        <Button
+                          size="small"
+                          variant="outlined"
+                          onClick={() => {
+                            setQuery("");
+                            setSelectedService(null);
+                            handleSearch("");
+                          }}
+                        >
+                          Reset to all logs
+                        </Button>
+                      )}
+                    </Paper>
+                  ) : (
+                    logs.map((log, idx) => {
+                      const rowKey = log.id || idx;
+                      const isExpanded = expandedLogId === rowKey;
+                      return (
+                        <Paper
+                          key={rowKey}
+                          elevation={0}
+                          onClick={() =>
+                            setExpandedLogId(isExpanded ? null : rowKey)
+                          }
+                          sx={{
+                            bgcolor: isExpanded
+                              ? "rgba(255, 255, 255, 0.04)"
+                              : "#191c22",
+                            border: "1px solid rgba(255, 255, 255, 0.08)",
+                            borderRadius: "12px",
+                            p: 1.5,
+                            cursor: "pointer",
+                          }}
+                        >
+                          <div className="flex items-center justify-between gap-2 mb-1.5 flex-wrap">
+                            <div className="flex items-center gap-1.5 min-w-0 flex-wrap">
+                              {getLevelChip(log.level)}
+                              <span className="text-xs font-mono px-2 py-0.5 rounded-[6px] bg-white/[0.06] text-[#d5d9e0] truncate max-w-[160px]">
+                                {log.service || "app"}
+                              </span>
+                            </div>
+                            <div className="flex items-center gap-1 text-[11px] font-mono text-[#a3aab7]">
+                              <span>{log.timestamp}</span>
+                              {isExpanded ? (
+                                <KeyboardArrowUpIcon sx={{ fontSize: 16 }} />
+                              ) : (
+                                <KeyboardArrowDownIcon sx={{ fontSize: 16 }} />
+                              )}
+                            </div>
+                          </div>
+                          <div className="font-mono text-xs text-[#e7e9ee] break-words line-clamp-3">
+                            {log.message}
+                          </div>
+                          <Collapse
+                            in={isExpanded}
+                            timeout="auto"
+                            unmountOnExit
+                          >
+                            <div className="mt-2.5 pt-2.5 border-t border-white/[0.08]">
+                              <div className="text-[10px] font-semibold uppercase tracking-wider text-[#7c8494] mb-1">
+                                Raw Event Attributes &amp; Metadata
+                              </div>
+                              <pre className="p-2.5 rounded-[8px] bg-[#14171c] border border-white/[0.08] text-[11px] font-mono text-[#d5d9e0] overflow-x-auto max-h-60 whitespace-pre-wrap break-all">
+                                {JSON.stringify(log, null, 2)}
+                              </pre>
+                            </div>
+                          </Collapse>
+                        </Paper>
+                      );
+                    })
+                  )}
+                </div>
+
+                {/* Desktop Table (>= md) */}
+                <TableContainer
+                  component={Paper}
+                  sx={{
+                    display: { xs: "none", md: "block" },
+                    bgcolor: "#191c22",
+                    border: "1px solid rgba(255, 255, 255, 0.08)",
+                    borderRadius: "14px",
+                    maxHeight: "calc(100dvh - 320px)",
+                    overflow: "auto",
+                  }}
+                >
                 <Table stickyHeader size="small">
                   <TableHead>
                     <TableRow>
@@ -1207,16 +1305,17 @@ export default function Home() {
                   </TableBody>
                 </Table>
               </TableContainer>
+              </>
             ) : (
               /* Histogram View */
               <Paper
                 elevation={0}
                 sx={{
-                  p: 3,
+                  p: { xs: 1.5, sm: 3 },
                   bgcolor: "#191c22",
                   border: "1px solid rgba(255, 255, 255, 0.08)",
                   borderRadius: "14px",
-                  height: 440,
+                  height: { xs: 280, sm: 440 },
                   display: "flex",
                   flexDirection: "column",
                 }}

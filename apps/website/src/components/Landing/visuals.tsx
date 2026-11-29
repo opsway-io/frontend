@@ -55,6 +55,9 @@ export const HeroVisual: FunctionComponent = () => (
           direction="row"
           justifyContent="space-between"
           alignItems="center"
+          flexWrap="wrap"
+          useFlexGap
+          spacing={1}
           sx={{ mb: 2 }}
         >
           <Typography level="title-md">Uptime · last 45 days</Typography>

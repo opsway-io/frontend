@@ -29,10 +29,12 @@ const QuotaBanner: FunctionComponent = () => {
         borderBottom: "1px solid",
         borderColor: isThrottled ? "danger.outlinedBorder" : "warning.outlinedBorder",
         py: 1,
-        px: 2.5,
+        px: { xs: 1.5, sm: 2.5 },
+        flexWrap: { xs: "wrap", sm: "nowrap" },
+        gap: 1,
       }}
       endDecorator={
-        <Stack direction="row" spacing={1} flexShrink={0}>
+        <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap flexShrink={0}>
           <Button
             size="sm"
             variant="outlined"

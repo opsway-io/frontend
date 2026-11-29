@@ -267,8 +267,10 @@ const ServiceCatalogPage: FunctionComponent = () => {
                         px: 1.5,
                         py: 1,
                         flexDirection: "row",
+                        flexWrap: "wrap",
                         alignItems: "center",
                         gap: 1.5,
+                        maxWidth: "100%",
                       }}
                     >
                       <Stack direction="row" spacing={0.75} alignItems="center">
@@ -301,8 +303,8 @@ const ServiceCatalogPage: FunctionComponent = () => {
             </Card>
           )}
 
-          <Card variant="outlined" sx={{ bgcolor: "background.surface", p: 0, overflow: "hidden" }}>
-            <Table hoverRow sx={{ "& th": { bgcolor: "background.level1" } }}>
+          <Card variant="outlined" sx={{ bgcolor: "background.surface", p: 0, overflowX: "auto" }}>
+            <Table hoverRow sx={{ minWidth: 680, "& th": { bgcolor: "background.level1" } }}>
               <thead>
                 <tr>
                   <th style={{ width: "26%" }}>Service</th>
@@ -452,7 +454,7 @@ const ServiceCatalogPage: FunctionComponent = () => {
 
       {/* Add / Edit Service Modal */}
       <Modal open={modalOpen} onClose={closeModal}>
-        <ModalDialog sx={{ maxWidth: 520, width: "100%" }}>
+        <ModalDialog sx={{ maxWidth: "min(520px, calc(100vw - 32px))", width: "100%" }}>
           <ModalClose />
           <DialogTitle>
             {isEditing ? `Edit ${form.name || "Service"}` : "Register Service in Catalog"}

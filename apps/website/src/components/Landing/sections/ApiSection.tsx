@@ -103,7 +103,7 @@ const ApiSection: FunctionComponent = () => (
         display: "grid",
         gap: { xs: 5, md: 8 },
         alignItems: "center",
-        gridTemplateColumns: { xs: "1fr", md: "1fr 1.1fr" },
+        gridTemplateColumns: { xs: "minmax(0, 1fr)", md: "minmax(0, 1fr) minmax(0, 1.1fr)" },
       }}
     >
       <Reveal>

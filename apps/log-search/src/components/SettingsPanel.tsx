@@ -490,7 +490,7 @@ export function SettingsPanel({ activeTab, onSelectTab }: SettingsPanelProps) {
                 </div>
               )}
 
-              <div className="rounded-xl bg-[#1d2128] border border-white/[0.09] overflow-hidden">
+              <div className="rounded-xl bg-[#1d2128] border border-white/[0.09] overflow-x-auto">
                 <table className="w-full text-left text-xs border-collapse">
                   <thead>
                     <tr className="border-b border-white/[0.08] text-[#7c8494]">

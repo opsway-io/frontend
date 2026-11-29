@@ -408,7 +408,7 @@ export function BillingPanel({
     return (
       <div className="p-6 rounded-xl bg-[#1d2128] border border-white/[0.08] flex flex-col gap-3">
         <div className="text-sm text-[#fca5a5]">{error}</div>
-        <div className="flex gap-3">
+        <div className="flex flex-wrap gap-3">
           <a
             href="https://my.opsway.eu/login"
             className="px-3 py-1.5 rounded-lg bg-[#5185a5] text-white text-xs font-semibold no-underline"

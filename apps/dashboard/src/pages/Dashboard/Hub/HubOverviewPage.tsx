@@ -73,7 +73,7 @@ export const HubOverviewPage: FunctionComponent = () => {
             }}
           >
             <Box>
-              <Stack direction="row" alignItems="center" spacing={1.5} sx={{ mb: 0.5 }}>
+              <Stack direction="row" alignItems="center" spacing={1.5} flexWrap="wrap" useFlexGap sx={{ mb: 0.5 }}>
                 <IoAppsOutline size={26} color="#6ba0c2" />
                 <Typography level="h2" sx={{ fontSize: { xs: "xl", md: "2xl" }, fontWeight: 700 }}>
                   Opsway Platform Hub
@@ -87,7 +87,7 @@ export const HubOverviewPage: FunctionComponent = () => {
                 AI agents, coordinate microservices, and manage team access and billing.
               </Typography>
             </Box>
-            <Stack direction="row" spacing={1.5} flexWrap="wrap">
+            <Stack direction="row" spacing={1.5} flexWrap="wrap" useFlexGap>
               <Button
                 component={Link}
                 to="/info"

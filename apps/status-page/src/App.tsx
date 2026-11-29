@@ -61,7 +61,7 @@ const VerificationView: FunctionComponent = () => {
       <Card
         sx={{
           ...glassCardStyle,
-          padding: 6,
+          padding: { xs: 3, sm: 6 },
           textAlign: "center",
           maxWidth: 500,
           width: "100%",
@@ -271,7 +271,7 @@ const App: FunctionComponent = () => {
             maxWidth: 420,
             width: "100%",
             textAlign: "center",
-            p: 5,
+            p: { xs: 3, sm: 5 },
           }}
         >
           <Box sx={{ mb: 3 }}>
@@ -444,7 +444,7 @@ const App: FunctionComponent = () => {
             </Typography>
           </Stack>
 
-          <Stack direction="row" spacing={2}>
+          <Stack direction="row" spacing={1.5} flexWrap="wrap" useFlexGap>
             {data.supportUrl && (
               <Button
                 href={data.supportUrl}
@@ -493,21 +493,28 @@ const App: FunctionComponent = () => {
         <Card
           sx={{
             ...glassCardStyle,
-            p: 4,
+            p: { xs: 2.5, sm: 4 },
             background: statusBannerBg,
             borderColor: statusBannerBorder,
             display: "flex",
             alignItems: "center",
             justifyContent: "space-between",
+            gap: 2,
           }}
         >
-          <Typography variant="h5" fontWeight="700" color={statusBannerColor}>
+          <Typography
+            variant="h5"
+            fontWeight="700"
+            color={statusBannerColor}
+            sx={{ fontSize: { xs: "1.15rem", sm: "1.5rem" } }}
+          >
             {statusText}
           </Typography>
           <Box
             sx={{
               width: 12,
               height: 12,
+              flexShrink: 0,
               borderRadius: "50%",
               backgroundColor: statusBannerColor,
               boxShadow: `0 0 12px ${statusBannerColor}`,
@@ -767,7 +774,9 @@ const App: FunctionComponent = () => {
                       direction="row"
                       spacing={1.5}
                       alignItems="center"
-                      sx={{ width: "100%" }}
+                      flexWrap="wrap"
+                      useFlexGap
+                      sx={{ width: "100%", minWidth: 0 }}
                     >
                       <Typography
                         variant="subtitle1"
@@ -846,6 +855,9 @@ const App: FunctionComponent = () => {
                 direction="row"
                 justifyContent="space-between"
                 alignItems="center"
+                flexWrap="wrap"
+                useFlexGap
+                spacing={1.5}
               >
                 <Typography variant="subtitle1" fontWeight="600">
                   Maintenance Calendar

@@ -605,7 +605,17 @@ const PantomathPage: FunctionComponent = () => {
             onChange={handleTabChange}
             sx={{ bgcolor: "transparent" }}
           >
-            <TabList variant="outlined" sx={{ borderRadius: "md", p: 0.5 }}>
+            <TabList
+              variant="outlined"
+              sx={{
+                borderRadius: "md",
+                p: 0.5,
+                overflowX: "auto",
+                overflowY: "hidden",
+                scrollbarWidth: "thin",
+                "& .MuiTab-root": { whiteSpace: "nowrap", flexShrink: 0 },
+              }}
+            >
               <Tab value="playground" sx={{ gap: 1 }}>
                 <IoSearchOutline />
                 Context Playground
@@ -988,7 +998,8 @@ const PantomathPage: FunctionComponent = () => {
                     Git repositories.
                   </Alert>
                 ) : (
-                  <Table hoverRow sx={{ "--TableCell-paddingY": "12px" }}>
+                  <Box sx={{ overflowX: "auto", width: "100%" }}>
+                  <Table hoverRow sx={{ minWidth: 680, "--TableCell-paddingY": "12px" }}>
                     <thead>
                       <tr>
                         <th>Product</th>
@@ -1094,6 +1105,7 @@ const PantomathPage: FunctionComponent = () => {
                       })}
                     </tbody>
                   </Table>
+                  </Box>
                 )}
               </Card>
 
@@ -1240,7 +1252,15 @@ const PantomathPage: FunctionComponent = () => {
                       value={mcpSnippetTab}
                       onChange={(_, v) => setMcpSnippetTab(String(v || "gateway"))}
                     >
-                      <TabList size="sm">
+                      <TabList
+                        size="sm"
+                        sx={{
+                          overflowX: "auto",
+                          overflowY: "hidden",
+                          scrollbarWidth: "thin",
+                          "& .MuiTab-root": { whiteSpace: "nowrap", flexShrink: 0 },
+                        }}
+                      >
                         <Tab value="gateway">Opsway Cloud Gateway (Recommended)</Tab>
                         <Tab value="local-http">Local Streamable HTTP</Tab>
                         <Tab value="stdio">Local stdio (uv)</Tab>
@@ -1334,7 +1354,7 @@ const PantomathPage: FunctionComponent = () => {
 
       {/* Add Product Modal */}
       <Modal open={addProductOpen} onClose={() => setAddProductOpen(false)}>
-        <ModalDialog sx={{ maxWidth: 540, width: "100%" }}>
+        <ModalDialog sx={{ maxWidth: "min(540px, calc(100vw - 32px))", width: "100%" }}>
           <ModalClose />
           <DialogTitle>
             <Stack direction="row" spacing={1} alignItems="center">

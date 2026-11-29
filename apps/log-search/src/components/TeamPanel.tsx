@@ -196,11 +196,11 @@ export function TeamPanel() {
       </div>
 
       {/* Top Horizontal Selection Bar (matches dashboard RouteTabs) */}
-      <div className="flex items-center gap-1 border-b border-white/[0.08]">
+      <div className="flex items-center gap-1 border-b border-white/[0.08] overflow-x-auto">
         <button
           type="button"
           onClick={() => setActiveTab("people")}
-          className={`px-3.5 py-2 text-sm font-medium border-b-2 transition-colors cursor-pointer bg-transparent ${
+          className={`px-3.5 py-2 text-sm font-medium border-b-2 transition-colors cursor-pointer bg-transparent whitespace-nowrap shrink-0 ${
             activeTab === "people"
               ? "border-[#5185a5] text-[#e7e9ee]"
               : "border-transparent text-[#a3aab7] hover:text-[#e7e9ee]"
@@ -212,7 +212,7 @@ export function TeamPanel() {
           <button
             type="button"
             onClick={() => setActiveTab("invitations")}
-            className={`px-3.5 py-2 text-sm font-medium border-b-2 transition-colors cursor-pointer bg-transparent ${
+            className={`px-3.5 py-2 text-sm font-medium border-b-2 transition-colors cursor-pointer bg-transparent whitespace-nowrap shrink-0 ${
               activeTab === "invitations"
                 ? "border-[#5185a5] text-[#e7e9ee]"
                 : "border-transparent text-[#a3aab7] hover:text-[#e7e9ee]"
@@ -250,7 +250,7 @@ export function TeamPanel() {
           )}
 
           {activeTab === "people" ? (
-            <div className="rounded-xl bg-[#1d2128] border border-white/[0.09] overflow-hidden">
+            <div className="rounded-xl bg-[#1d2128] border border-white/[0.09] overflow-x-auto">
               <table className="w-full text-left text-xs border-collapse">
                 <thead>
                   <tr className="border-b border-white/[0.08] text-[#7c8494]">
@@ -343,7 +343,7 @@ export function TeamPanel() {
               </form>
 
               {/* Pending Invites Table */}
-              <div className="rounded-xl bg-[#1d2128] border border-white/[0.09] overflow-hidden">
+              <div className="rounded-xl bg-[#1d2128] border border-white/[0.09] overflow-x-auto">
                 <table className="w-full text-left text-xs border-collapse">
                   <thead>
                     <tr className="border-b border-white/[0.08] text-[#7c8494]">

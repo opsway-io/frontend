@@ -138,10 +138,10 @@ export function OpswayTopBar({
         setAccountOpen(false);
       }
     };
-    document.addEventListener("mousedown", handlePointerDown);
+    document.addEventListener("pointerdown", handlePointerDown);
     document.addEventListener("keydown", handleKeyDown);
     return () => {
-      document.removeEventListener("mousedown", handlePointerDown);
+      document.removeEventListener("pointerdown", handlePointerDown);
       document.removeEventListener("keydown", handleKeyDown);
     };
   }, [appsOpen, accountOpen]);
@@ -184,6 +184,8 @@ export function OpswayTopBar({
           alignItems: "center",
           gap: 6,
           minWidth: 0,
+          flex: 1,
+          overflow: "hidden",
         }}
       >
         {isMobile && onOpenMobileMenu && (
@@ -196,6 +198,7 @@ export function OpswayTopBar({
             style={{
               width: 32,
               height: 32,
+              flexShrink: 0,
               display: "inline-flex",
               alignItems: "center",
               justifyContent: "center",
@@ -216,7 +219,7 @@ export function OpswayTopBar({
         )}
 
         {/* 9-dot App Switcher */}
-        <div ref={appsRef} style={{ position: "relative" }}>
+        <div ref={appsRef} style={{ position: "relative", flexShrink: 0 }}>
           <button
             type="button"
             aria-label="Opsway Product Suite"
@@ -257,10 +260,15 @@ export function OpswayTopBar({
             <div
               role="menu"
               style={{
-                position: "absolute",
-                top: "calc(100% + 6px)",
-                left: 0,
-                width: 300,
+                position: isMobile ? "fixed" : "absolute",
+                top: isMobile ? 54 : "calc(100% + 6px)",
+                left: isMobile ? 12 : 0,
+                right: isMobile ? 12 : undefined,
+                width: isMobile ? "auto" : 300,
+                maxWidth: isMobile ? 320 : "calc(100vw - 24px)",
+                maxHeight: "calc(100dvh - 68px)",
+                overflowY: "auto",
+                boxSizing: "border-box",
                 padding: 10,
                 backgroundColor: COLORS.popupBg,
                 border: `1px solid ${COLORS.border}`,
@@ -413,6 +421,7 @@ export function OpswayTopBar({
               display: "inline-flex",
               alignItems: "center",
               gap: 7,
+              minWidth: 0,
               fontSize: 13.5,
               fontWeight: 600,
               color: COLORS.textPrimary,
@@ -431,7 +440,15 @@ export function OpswayTopBar({
                 flexShrink: 0,
               }}
             />
-            <span>{activeMeta.name}</span>
+            <span
+              style={{
+                minWidth: 0,
+                overflow: "hidden",
+                textOverflow: "ellipsis",
+              }}
+            >
+              {activeMeta.name}
+            </span>
           </a>
         </div>
       </div>
@@ -568,6 +585,10 @@ export function OpswayTopBar({
                 top: "calc(100% + 6px)",
                 right: 0,
                 minWidth: 232,
+                maxWidth: "calc(100vw - 24px)",
+                maxHeight: "calc(100dvh - 68px)",
+                overflowY: "auto",
+                boxSizing: "border-box",
                 padding: 6,
                 backgroundColor: COLORS.popupBg,
                 border: `1px solid ${COLORS.border}`,

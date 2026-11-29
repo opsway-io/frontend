@@ -27,9 +27,17 @@ const Hero: FunctionComponent = () => (
         endDecorator={<PiSparkleFill color="#A871B7" />}
         sx={{
           pl: 0.5,
+          py: 0.5,
+          height: "auto",
+          maxWidth: "100%",
+          whiteSpace: "normal",
+          "& .MuiChip-label": {
+            whiteSpace: "normal",
+            textAlign: "left",
+          },
           textDecoration: "none",
           fontWeight: 600,
-          fontSize: "sm",
+          fontSize: { xs: "xs", sm: "sm" },
           color: "text.secondary",
         }}
       >

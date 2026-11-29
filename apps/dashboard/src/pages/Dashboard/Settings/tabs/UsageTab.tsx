@@ -551,7 +551,17 @@ const UsageTab: FunctionComponent<UsageTabProps> = ({ embedded = false }) => {
           onChange={(_, val) => setProductFilter(val as ProductFilter)}
           sx={{ bgcolor: "transparent" }}
         >
-          <TabList variant="plain" size="sm" sx={{ gap: 0.5 }}>
+          <TabList
+            variant="plain"
+            size="sm"
+            sx={{
+              gap: 0.5,
+              overflowX: "auto",
+              overflowY: "hidden",
+              scrollbarWidth: "thin",
+              "& .MuiTab-root": { whiteSpace: "nowrap", flexShrink: 0 },
+            }}
+          >
             <Tab value="all">All Products</Tab>
             {isProductVisible("monitoring") && <Tab value="monitoring">Monitoring</Tab>}
             {isProductVisible("log_search") && <Tab value="log_search">Log-Search</Tab>}
@@ -795,7 +805,16 @@ const UsageTab: FunctionComponent<UsageTabProps> = ({ embedded = false }) => {
                 onChange={(_, val) => setConsumerTab(val as ConsumerTab)}
                 sx={{ bgcolor: "transparent" }}
               >
-                <TabList variant="soft" size="sm">
+                <TabList
+                  variant="soft"
+                  size="sm"
+                  sx={{
+                    overflowX: "auto",
+                    overflowY: "hidden",
+                    scrollbarWidth: "thin",
+                    "& .MuiTab-root": { whiteSpace: "nowrap", flexShrink: 0 },
+                  }}
+                >
                   {isProductVisible("monitoring") && <Tab value="monitors">Monitors</Tab>}
                   {isProductVisible("log_search") && <Tab value="logServices">Log Services</Tab>}
                   {isProductVisible("pantomath") && <Tab value="pantomath">Agent Context</Tab>}

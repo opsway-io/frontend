@@ -390,7 +390,7 @@ const AgentInvestigationCard: FunctionComponent<AgentInvestigationCardProps> = (
 
       {/* Trigger Modal */}
       <Modal open={modalOpen} onClose={() => setModalOpen(false)}>
-        <ModalDialog sx={{ maxWidth: 500, width: "100%" }}>
+        <ModalDialog sx={{ maxWidth: "min(500px, calc(100vw - 32px))", width: "100%" }}>
           <DialogTitle>Investigate Incident with AI Agent</DialogTitle>
           <DialogContent>
             <Stack spacing={2} pt={1}>

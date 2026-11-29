@@ -107,6 +107,13 @@ function AgentContextProductPage() {
                 bgcolor: "rgba(45, 212, 191, 0.14)",
                 color: "#2dd4bf",
                 fontWeight: 600,
+                height: "auto",
+                py: 0.5,
+                maxWidth: "100%",
+                whiteSpace: "normal",
+                "& .MuiChip-label": {
+                  whiteSpace: "normal",
+                },
               }}
             >
               Opsway Agent Context · Product &amp; Code GraphRAG

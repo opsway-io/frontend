@@ -969,6 +969,9 @@ export const ProductInfoContent: FunctionComponent<{
               borderRadius: "md",
               bgcolor: "background.level1",
               overflowX: "auto",
+              overflowY: "hidden",
+              scrollbarWidth: "thin",
+              "& .MuiTab-root": { whiteSpace: "nowrap", flexShrink: 0 },
             }}
           >
             <Tab value="hub" sx={{ borderRadius: "sm", py: 1, px: 2 }}>

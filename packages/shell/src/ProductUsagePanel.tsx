@@ -431,6 +431,7 @@ export function ProductUsageCard({
                     display: "flex",
                     justifyContent: "space-between",
                     alignItems: "center",
+                    flexWrap: "wrap",
                     gap: 8,
                     fontSize: 13,
                   }}
@@ -929,7 +930,7 @@ export function ProductBillingShell({
           This view is scoped to <strong>{title}</strong>. For cross-product Suite plans
           and whole-platform usage across all Opsway products, visit the Opsway Hub.
         </span>
-        <div style={{ display: "flex", gap: 12 }}>
+        <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
           <a
             href={hubUsageUrl}
             style={{ color: "#93c5fd", textDecoration: "none", fontWeight: 500 }}

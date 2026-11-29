@@ -206,7 +206,15 @@ const MaintenanceVisual: FunctionComponent = () => {
 
 const TlsVisual: FunctionComponent = () => (
   <Box aria-hidden>
-    <Stack direction="row" justifyContent="space-between" sx={{ mb: 1 }}>
+    <Stack
+      direction="row"
+      justifyContent="space-between"
+      alignItems="center"
+      flexWrap="wrap"
+      useFlexGap
+      spacing={1}
+      sx={{ mb: 1 }}
+    >
       <Typography
         level="body-sm"
         textColor="text.primary"

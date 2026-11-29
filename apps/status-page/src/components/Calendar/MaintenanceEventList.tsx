@@ -44,11 +44,14 @@ const MaintenanceEventList: FunctionComponent<MaintenanceEventListProps> = ({
   const pageEvents = events.slice(page * rowsPerPage, (page + 1) * rowsPerPage);
 
   return (
-    <Box sx={{ mt: 3, px: 2 }}>
+    <Box sx={{ mt: 3, px: { xs: 0.5, sm: 2 } }}>
       <Stack
         direction="row"
         alignItems="center"
         justifyContent="space-between"
+        flexWrap="wrap"
+        useFlexGap
+        spacing={1}
         sx={{ mb: 1 }}
       >
         <Typography variant="h6">{title}</Typography>
@@ -82,7 +85,8 @@ const MaintenanceEventList: FunctionComponent<MaintenanceEventListProps> = ({
       </Stack>
       <Divider sx={{ mb: 2, borderColor: "rgba(255,255,255,0.08)" }} />
 
-      <Table>
+      <Box sx={{ overflowX: "auto", width: "100%" }}>
+      <Table sx={{ minWidth: 480 }}>
         <TableHead>
           <TableRow>
             <TableCell
@@ -149,6 +153,7 @@ const MaintenanceEventList: FunctionComponent<MaintenanceEventListProps> = ({
           )}
         </TableBody>
       </Table>
+      </Box>
 
       {events.length > 0 && (
         <TablePagination
@@ -161,7 +166,14 @@ const MaintenanceEventList: FunctionComponent<MaintenanceEventListProps> = ({
             onRowsPerPageChange(parseInt(e.target.value, 10))
           }
           rowsPerPageOptions={[5, 10, 25]}
-          sx={{ borderTop: "1px solid rgba(255,255,255,0.08)" }}
+          sx={{
+            borderTop: "1px solid rgba(255,255,255,0.08)",
+            "& .MuiTablePagination-toolbar": {
+              flexWrap: "wrap",
+              justifyContent: "flex-end",
+              px: { xs: 0.5, sm: 2 },
+            },
+          }}
         />
       )}
     </Box>

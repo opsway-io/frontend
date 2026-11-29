@@ -157,6 +157,9 @@ export const AgentsPage: FunctionComponent = () => {
                 bgcolor: "background.surface",
                 border: "1px solid rgba(255, 255, 255, 0.08)",
                 overflowX: "auto",
+                overflowY: "hidden",
+                scrollbarWidth: "thin",
+                "& .MuiTab-root": { whiteSpace: "nowrap", flexShrink: 0 },
               }}
             >
               <Tab value="investigations" sx={{ borderRadius: "sm", py: 1 }}>
@@ -576,7 +579,8 @@ const InvestigationsView: FunctionComponent<InvestigationsViewProps> = ({
                     Open in Log Search
                   </Button>
                 </Stack>
-                <Table size="sm" sx={{ bgcolor: "transparent" }}>
+                <Box sx={{ overflowX: "auto", width: "100%" }}>
+                <Table size="sm" sx={{ minWidth: 560, bgcolor: "transparent" }}>
                   <thead>
                     <tr>
                       <th style={{ width: 140 }}>Timestamp</th>
@@ -606,6 +610,7 @@ const InvestigationsView: FunctionComponent<InvestigationsViewProps> = ({
                     ))}
                   </tbody>
                 </Table>
+                </Box>
               </Box>
             )}
           </Stack>
@@ -1061,7 +1066,8 @@ const MCPGatewayView: FunctionComponent = () => {
           <Typography level="title-sm" sx={{ fontWeight: 600, mb: 1.5 }}>
             Exposed MCP Tools Registry
           </Typography>
-          <Table size="sm" sx={{ bgcolor: "transparent" }}>
+          <Box sx={{ overflowX: "auto", width: "100%" }}>
+          <Table size="sm" sx={{ minWidth: 580, bgcolor: "transparent" }}>
             <thead>
               <tr>
                 <th style={{ width: 220 }}>Tool Name</th>
@@ -1107,6 +1113,7 @@ const MCPGatewayView: FunctionComponent = () => {
               </tr>
             </tbody>
           </Table>
+          </Box>
         </Box>
 
         <Divider />

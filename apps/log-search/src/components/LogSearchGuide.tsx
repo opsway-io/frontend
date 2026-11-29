@@ -144,7 +144,7 @@ export function LogSearchGuide({
       >
         <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
           <div className="max-w-[760px] flex flex-col gap-2">
-            <div className="flex items-center gap-2.5">
+            <div className="flex flex-wrap items-center gap-2.5">
               <Box
                 sx={{
                   p: 1,
@@ -285,7 +285,7 @@ export function LogSearchGuide({
                 gap: 1,
               }}
             >
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <Chip
                   size="small"
                   label={item.step}
@@ -294,6 +294,7 @@ export function LogSearchGuide({
                     color: "#adc9dc",
                     fontWeight: 600,
                     fontSize: "0.72rem",
+                    flexShrink: 0,
                   }}
                 />
                 <Typography

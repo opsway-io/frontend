@@ -27,7 +27,11 @@ const createVariant = (
         <SnackbarContent
           ref={ref}
           role="alert"
-          style={{ minWidth: 340, maxWidth: 440 }}
+          style={{
+            minWidth: 0,
+            width: "100%",
+            maxWidth: "min(440px, calc(100vw - 32px))",
+          }}
         >
           <Sheet
             variant="outlined"

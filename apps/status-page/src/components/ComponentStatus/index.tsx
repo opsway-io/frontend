@@ -128,17 +128,21 @@ const ComponentStatus: FunctionComponent<ComponentStatusProps> = ({
         <Stack direction="column" spacing={1}>
           <Stack
             direction="row"
-            spacing={0.5}
-            sx={{ width: "100%", overflow: "hidden" }}
+            sx={{
+              width: "100%",
+              overflow: "hidden",
+              gap: { xs: "1px", sm: "2px", md: "4px" },
+            }}
           >
             {chartDays.map((dayData, index) => (
               <Tooltip key={index} title={dayData.title} arrow placement="top">
                 <Box
                   sx={{
                     flex: 1,
+                    minWidth: 0,
                     height: "2rem",
                     backgroundColor: dayData.color,
-                    borderRadius: 0.5,
+                    borderRadius: { xs: "1px", sm: 0.5 },
                     transition: "all 0.2s ease",
                     "&:hover": {
                       opacity: 0.7,
@@ -149,7 +153,13 @@ const ComponentStatus: FunctionComponent<ComponentStatusProps> = ({
               </Tooltip>
             ))}
           </Stack>
-          <Stack direction="row" justifyContent="space-between">
+          <Stack
+            direction="row"
+            justifyContent="space-between"
+            flexWrap="wrap"
+            useFlexGap
+            spacing={1}
+          >
             <Typography
               variant="caption"
               color="text.secondary"

@@ -24,12 +24,16 @@ const MonthGrid: FunctionComponent<MonthGridProps> = ({
   const weeks = buildMonthWeeks(year, month);
 
   return (
+    <Box sx={{ overflowX: "auto", width: "100%" }}>
     <Table
       sx={{
+        tableLayout: "fixed",
+        width: "100%",
         "& thead": {
           "& th": {
             textAlign: "center",
-            padding: 2,
+            padding: { xs: 0.75, sm: 2 },
+            fontSize: { xs: "0.75rem", sm: "0.875rem" },
             width: "calc(100% / 7)",
             borderBottom: "1px solid rgba(255,255,255,0.08)",
             color: "text.secondary",
@@ -41,8 +45,8 @@ const MonthGrid: FunctionComponent<MonthGridProps> = ({
         "& tr": {
           "& td": {
             textAlign: "center",
-            padding: 2,
-            fontSize: 16,
+            padding: { xs: 0.5, sm: 2 },
+            fontSize: { xs: 13, sm: 16 },
             width: "calc(100% / 7)",
             border: "1px solid rgba(255,255,255,0.05)",
             transition: "all 0.2s ease",
@@ -117,7 +121,7 @@ const MonthGrid: FunctionComponent<MonthGridProps> = ({
                     placement="top"
                     arrow
                   >
-                    <Box sx={{ width: "100%", height: "100%", padding: 2 }}>
+                    <Box sx={{ width: "100%", height: "100%", padding: { xs: 1, sm: 2 } }}>
                       {d || ""}
                     </Box>
                   </Tooltip>
@@ -128,6 +132,7 @@ const MonthGrid: FunctionComponent<MonthGridProps> = ({
         ))}
       </tbody>
     </Table>
+    </Box>
   );
 };
 

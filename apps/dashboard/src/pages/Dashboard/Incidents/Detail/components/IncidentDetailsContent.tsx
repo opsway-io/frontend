@@ -38,7 +38,14 @@ const IncidentDetailsContent: FunctionComponent<
 
   return (
     <Stack spacing={2}>
-      <Stack direction="row" justifyContent="space-between" alignItems="center">
+      <Stack
+        direction="row"
+        justifyContent="space-between"
+        alignItems="center"
+        flexWrap="wrap"
+        useFlexGap
+        spacing={1}
+      >
         <Typography level="title-lg">Incident Details</Typography>
         <Switch
           checked={incident.isStatusPageVisible}

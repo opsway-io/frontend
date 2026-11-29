@@ -72,6 +72,8 @@ const DialogActions: FunctionComponent<DialogActionsProps> = (props) => {
       sx={{
         flexDirection: "row",
         justifyContent: "flex-end",
+        flexWrap: "wrap",
+        gap: 1,
         pt: 1,
         ...props.sx,
       }}

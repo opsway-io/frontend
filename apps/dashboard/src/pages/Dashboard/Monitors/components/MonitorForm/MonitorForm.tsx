@@ -73,7 +73,14 @@ const MonitorForm: FunctionComponent<MonitorFormProps> = ({
         value={selectedTab}
         onChange={(_, value) => setSearchParams({ tab: String(value) })}
       >
-        <TabList>
+        <TabList
+          sx={{
+            overflowX: "auto",
+            overflowY: "hidden",
+            scrollbarWidth: "thin",
+            "& .MuiTab-root": { whiteSpace: "nowrap", flexShrink: 0 },
+          }}
+        >
           {visibleTabs.map((tab) => (
             <Tab key={tab.value} value={tab.value}>
               {tab.label}

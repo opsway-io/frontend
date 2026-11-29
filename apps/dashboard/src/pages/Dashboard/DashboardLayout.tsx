@@ -190,11 +190,20 @@ const DashboardLayout: FunctionComponent = () => {
         size="sm"
         slotProps={{
           content: {
-            sx: { bgcolor: "background.surface", width: 280 },
+            sx: { bgcolor: "background.surface", width: 280, maxWidth: "85vw" },
           },
         }}
       >
-        <Sidebar variant="drawer" />
+        <div
+          style={{ display: "contents" }}
+          onClick={(e) => {
+            if ((e.target as HTMLElement).closest("a")) {
+              setOpenedOnPath(null);
+            }
+          }}
+        >
+          <Sidebar variant="drawer" />
+        </div>
       </Drawer>
 
       <QuotaBanner />

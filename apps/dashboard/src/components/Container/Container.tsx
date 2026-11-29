@@ -66,7 +66,7 @@ const Container: FunctionComponent<ContainerProps> = (props) => {
           gap: 2,
         }}
       >
-        <Stack spacing={1} flex="1" minWidth={240}>
+        <Stack spacing={1} flex="1" minWidth={0}>
           <Conditional value={props.header && !props.error}>
             {typeof props.header === "string" && (
               <ContainerHeader>{props.header}</ContainerHeader>
@@ -99,7 +99,14 @@ const Container: FunctionComponent<ContainerProps> = (props) => {
           <Conditional
             value={props.primaryActions && !props.loading && !props.error}
           >
-            <Stack direction="row" alignItems="center" spacing={1} pt={1}>
+            <Stack
+              direction="row"
+              alignItems="center"
+              spacing={1}
+              flexWrap="wrap"
+              useFlexGap
+              pt={1}
+            >
               {props.primaryActions?.map((action, index) => {
                 return <span key={index}>{action}</span>;
               })}
@@ -145,7 +152,13 @@ const Container: FunctionComponent<ContainerProps> = (props) => {
         <Conditional
           value={props.secondaryActions && !props.loading && !props.error}
         >
-          <Stack direction="row" alignItems="center" spacing={1}>
+          <Stack
+            direction="row"
+            alignItems="center"
+            spacing={1}
+            flexWrap="wrap"
+            useFlexGap
+          >
             {props.secondaryActions?.map((action, index) => {
               return <span key={index}>{action}</span>;
             })}

@@ -34,9 +34,19 @@ const RouteTabs: FunctionComponent<RouteTabsProps> = ({ tabs }) => {
           if (typeof value === "string") navigate(value);
         }}
       >
-        <TabList>
+        <TabList
+          sx={{
+            overflowX: "auto",
+            overflowY: "hidden",
+            scrollbarWidth: "thin",
+          }}
+        >
           {tabs.map((tab) => (
-            <Tab key={tab.path} value={tab.path}>
+            <Tab
+              key={tab.path}
+              value={tab.path}
+              sx={{ whiteSpace: "nowrap", flexShrink: 0 }}
+            >
               {tab.label}
             </Tab>
           ))}

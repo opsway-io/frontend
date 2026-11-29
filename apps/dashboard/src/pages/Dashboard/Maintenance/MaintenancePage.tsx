@@ -85,7 +85,14 @@ const MaintenancePage: FunctionComponent = () => {
           value={status}
           onChange={(_, value) => setStatus(value as MaintenanceStatus)}
         >
-          <TabList>
+          <TabList
+            sx={{
+              overflowX: "auto",
+              overflowY: "hidden",
+              scrollbarWidth: "thin",
+              "& .MuiTab-root": { whiteSpace: "nowrap", flexShrink: 0 },
+            }}
+          >
             {tabs.map((tab) => (
               <Tab key={tab.status} value={tab.status}>
                 <MaintenanceTabLabel

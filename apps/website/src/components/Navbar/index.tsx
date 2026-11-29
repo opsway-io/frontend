@@ -312,7 +312,7 @@ const Navbar: FunctionComponent = () => {
           sx={{
             display: { xs: "block", md: "none" },
             pb: 3,
-            maxHeight: "calc(100vh - 72px)",
+            maxHeight: "calc(100dvh - 72px)",
             overflowY: "auto",
           }}
         >

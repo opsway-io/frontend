@@ -76,10 +76,12 @@ const RequestTimeline: FunctionComponent<RequestTimelineProps> = (props) => {
   ];
 
   return (
+    <div style={{ overflowX: "auto", width: "100%" }}>
     <Table
       size="sm"
       borderAxis="none"
       sx={{
+        minWidth: 420,
         "& tr > *:last-child": { textAlign: "right" },
         "& thead tr": {
           borderBottom: "1px solid",
@@ -141,6 +143,7 @@ const RequestTimeline: FunctionComponent<RequestTimelineProps> = (props) => {
         </tr>
       </tbody>
     </Table>
+    </div>
   );
 };
 

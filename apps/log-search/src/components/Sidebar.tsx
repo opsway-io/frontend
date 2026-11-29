@@ -151,7 +151,7 @@ export function Sidebar({
       className={
         variant === "drawer"
           ? "flex flex-col gap-1 w-full h-full overflow-y-auto overflow-x-hidden bg-[#191c22] px-3 pt-3 pb-4 select-none"
-          : `hidden md:flex flex-col gap-1 shrink-0 h-full overflow-y-auto overflow-x-hidden bg-[#191c22] border-r border-white/[0.08] px-3 pt-3 pb-4 select-none transition-[width] duration-150 ${
+          : `hidden min-[900px]:flex flex-col gap-1 shrink-0 h-full overflow-y-auto overflow-x-hidden bg-[#191c22] border-r border-white/[0.08] px-3 pt-3 pb-4 select-none transition-[width] duration-150 ${
               isCollapsed ? "w-[64px]" : "w-[232px]"
             }`
       }

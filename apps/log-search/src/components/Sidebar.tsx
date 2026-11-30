@@ -13,15 +13,28 @@ import MenuBookOutlinedIcon from "@mui/icons-material/MenuBookOutlined";
 import PlayArrowIcon from "@mui/icons-material/PlayArrow";
 import SettingsOutlinedIcon from "@mui/icons-material/SettingsOutlined";
 import StopIcon from "@mui/icons-material/Stop";
+import TuneOutlinedIcon from "@mui/icons-material/TuneOutlined";
+
+export type LogSearchViewMode =
+  | "logs"
+  | "dashboard"
+  | "policies"
+  | "mcp"
+  | "guide"
+  | "billing"
+  | "team"
+  | "settings";
 
 interface SidebarProps {
   variant?: "rail" | "drawer";
   collapsed: boolean;
   onToggleCollapsed: () => void;
-  viewMode: "logs" | "dashboard" | "guide" | "billing" | "team" | "settings";
+  viewMode: LogSearchViewMode;
   isLive: boolean;
   onSelectLogs: () => void;
   onSelectHistogram: () => void;
+  onSelectPolicies: () => void;
+  onSelectMcp: () => void;
   onSelectGuide: () => void;
   onSelectBilling: () => void;
   onSelectTeam: () => void;
@@ -137,6 +150,8 @@ export function Sidebar({
   isLive,
   onSelectLogs,
   onSelectHistogram,
+  onSelectPolicies,
+  onSelectMcp,
   onSelectGuide,
   onSelectBilling,
   onSelectTeam,
@@ -198,11 +213,26 @@ export function Sidebar({
           }}
         />
         <SidebarItem
-          href="/mcp"
-          text="MCP Endpoint"
-          icon={<CodeIcon sx={{ fontSize: 18 }} />}
+          text="Retention & Policies"
+          icon={<TuneOutlinedIcon sx={{ fontSize: 18 }} />}
+          active={viewMode === "policies" && !isLive}
+          activeIconColor="#5185a5"
           collapsed={isCollapsed}
-          onClick={onNavigate}
+          onClick={() => {
+            onSelectPolicies();
+            onNavigate?.();
+          }}
+        />
+        <SidebarItem
+          text="MCP & Ingestion"
+          icon={<CodeIcon sx={{ fontSize: 18 }} />}
+          active={viewMode === "mcp" && !isLive}
+          activeIconColor="#5185a5"
+          collapsed={isCollapsed}
+          onClick={() => {
+            onSelectMcp();
+            onNavigate?.();
+          }}
         />
         <SidebarItem
           text="Product Info & Guide"

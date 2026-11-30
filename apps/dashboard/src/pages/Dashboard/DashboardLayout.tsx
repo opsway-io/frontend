@@ -195,6 +195,7 @@ const DashboardLayout: FunctionComponent = () => {
         }}
       >
         <div
+          role="presentation"
           style={{ display: "contents" }}
           onClick={(e) => {
             if ((e.target as HTMLElement).closest("a")) {

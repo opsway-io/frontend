@@ -2,6 +2,7 @@ import {
   Alert,
   Box,
   Button,
+  Chip,
   DialogActions,
   DialogContent,
   DialogTitle,
@@ -11,6 +12,8 @@ import {
   Modal,
   ModalClose,
   ModalDialog,
+  Option,
+  Select,
   Stack,
   Typography,
 } from "@mui/joy";
@@ -25,34 +28,62 @@ interface CreateApiKeyDialogProps {
   onClose: () => void;
 }
 
+const SCOPE_OPTIONS: { id: string; label: string }[] = [
+  { id: "all", label: "All Access" },
+  { id: "ingest", label: "Log Ingest" },
+  { id: "read", label: "Read / Metrics" },
+  { id: "mcp", label: "MCP Tools" },
+  { id: "admin", label: "Admin" },
+];
+
 /**
- * Asks for a key name, then shows the generated key once. Mount only while
- * open so every opening starts with an empty form.
+ * Asks for a key name, scopes, and optional expiration, then shows the generated key once.
  */
 const CreateApiKeyDialog: FunctionComponent<CreateApiKeyDialogProps> = ({
   teamId,
   onClose,
 }) => {
   const [name, setName] = useState("");
+  const [scopes, setScopes] = useState<string[]>(["all"]);
+  const [expiresInDays, setExpiresInDays] = useState<number>(0);
   const [generatedKey, setGeneratedKey] = useState<string | null>(null);
   const { mutate, isPending } = useCreateApiKey();
+
+  const toggleScope = (scopeId: string) => {
+    setScopes((prev) => {
+      if (scopeId === "all") return ["all"];
+      const withoutAll = prev.filter((s) => s !== "all");
+      if (withoutAll.includes(scopeId)) {
+        const next = withoutAll.filter((s) => s !== scopeId);
+        return next.length > 0 ? next : ["all"];
+      }
+      return [...withoutAll, scopeId];
+    });
+  };
 
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault();
     if (!name.trim() || isPending) return;
 
-    mutate(name.trim(), {
-      onSuccess: (response) => setGeneratedKey(response.plaintextKey),
-      onError: () => {
-        enqueueSnackbar("Failed to create API key", { variant: "error" });
+    mutate(
+      {
+        name: name.trim(),
+        scopes,
+        ...(expiresInDays > 0 ? { expiresInDays } : {}),
       },
-    });
+      {
+        onSuccess: (response) => setGeneratedKey(response.plaintextKey),
+        onError: () => {
+          enqueueSnackbar("Failed to create API key", { variant: "error" });
+        },
+      },
+    );
   };
 
   return (
     // The generated key is shown only once, so require an explicit "Done".
     <Modal open onClose={generatedKey ? undefined : onClose}>
-      <ModalDialog sx={{ width: 520, maxWidth: "calc(100vw - 32px)" }}>
+      <ModalDialog sx={{ width: 540, maxWidth: "calc(100vw - 32px)" }}>
         {!generatedKey && <ModalClose />}
         <DialogTitle>
           {generatedKey ? "Save your new API key" : "Create a new API key"}
@@ -67,12 +98,14 @@ const CreateApiKeyDialog: FunctionComponent<CreateApiKeyDialogProps> = ({
                   variant="soft"
                   startDecorator={<IoWarningOutline size={18} />}
                 >
-                  Please copy your API key and save it securely. You won't be
+                  Please copy your API key and save it securely. You won&apos;t be
                   able to see it again!
                 </Alert>
                 <CodeSnippet code={generatedKey} />
                 <Typography level="body-sm" textColor="text.secondary">
-                  To use this for Prometheus metrics scraping, use the URL{" "}
+                  Use this key as a Bearer token for OTLP / HTTP log ingestion,
+                  the Unified MCP Gateway (<code>/v1/mcp</code>), or Prometheus
+                  metrics scraping at{" "}
                   <Box
                     component="code"
                     sx={{
@@ -86,9 +119,8 @@ const CreateApiKeyDialog: FunctionComponent<CreateApiKeyDialogProps> = ({
                     }}
                   >
                     /v1/teams/{teamId}/metrics/prometheus
-                  </Box>{" "}
-                  and set this API key as the Bearer token in your Prometheus
-                  scraper config.
+                  </Box>
+                  .
                 </Typography>
               </Stack>
             </DialogContent>
@@ -103,7 +135,8 @@ const CreateApiKeyDialog: FunctionComponent<CreateApiKeyDialogProps> = ({
             <DialogContent sx={{ py: 1 }}>
               <Stack spacing={2}>
                 <Typography level="body-sm" textColor="text.secondary">
-                  API keys allow you to authenticate with the Opsway API.
+                  API keys allow programmatic access across Opsway Monitoring,
+                  Log Search, Agent Context, and the Unified MCP Gateway.
                 </Typography>
                 <FormControl>
                   <FormLabel>Key name</FormLabel>
@@ -112,8 +145,42 @@ const CreateApiKeyDialog: FunctionComponent<CreateApiKeyDialogProps> = ({
                     autoFocus
                     value={name}
                     onChange={(e) => setName(e.target.value)}
-                    placeholder="e.g. Prometheus Scraper"
+                    placeholder="e.g. Prometheus Scraper or Log Shipper"
                   />
+                </FormControl>
+
+                <FormControl>
+                  <FormLabel>Scopes</FormLabel>
+                  <Stack direction="row" spacing={0.75} flexWrap="wrap" useFlexGap>
+                    {SCOPE_OPTIONS.map((sc) => {
+                      const active = scopes.includes(sc.id);
+                      return (
+                        <Chip
+                          key={sc.id}
+                          variant={active ? "solid" : "outlined"}
+                          color={active ? "primary" : "neutral"}
+                          onClick={() => toggleScope(sc.id)}
+                          sx={{ cursor: "pointer" }}
+                        >
+                          {sc.label}
+                        </Chip>
+                      );
+                    })}
+                  </Stack>
+                </FormControl>
+
+                <FormControl>
+                  <FormLabel>Expiration</FormLabel>
+                  <Select
+                    value={expiresInDays}
+                    onChange={(_, val) => setExpiresInDays(Number(val) || 0)}
+                  >
+                    <Option value={0}>Never expires</Option>
+                    <Option value={30}>30 days</Option>
+                    <Option value={90}>90 days</Option>
+                    <Option value={180}>180 days</Option>
+                    <Option value={365}>365 days</Option>
+                  </Select>
                 </FormControl>
               </Stack>
             </DialogContent>

@@ -11,7 +11,9 @@ import {
   IoFlagOutline,
   IoGitBranchOutline,
   IoGitNetworkOutline,
+  IoHeartOutline,
   IoLayersOutline,
+  IoNewspaperOutline,
   IoPersonOutline,
   IoPulseOutline,
   IoSearchOutline,
@@ -91,9 +93,11 @@ const Sidebar: FunctionComponent<SidebarProps> = ({ variant = "rail" }) => {
     (typeof window !== "undefined" &&
       !window.location.hostname.startsWith("my") &&
       (location.pathname.startsWith("/monitors") ||
+        location.pathname.startsWith("/heartbeats") ||
         location.pathname.startsWith("/alerting") ||
         location.pathname.startsWith("/incidents") ||
         location.pathname.startsWith("/maintenance") ||
+        location.pathname.startsWith("/changelogs") ||
         location.pathname.startsWith("/status-pages") ||
         location.pathname.startsWith("/reports") ||
         location.pathname === "/info/monitoring"));
@@ -235,6 +239,12 @@ const Sidebar: FunctionComponent<SidebarProps> = ({ variant = "rail" }) => {
           iconColor: "semantic.monitors",
         },
         {
+          to: "/heartbeats",
+          text: "Heartbeats",
+          icon: <IoHeartOutline />,
+          iconColor: "semantic.monitors",
+        },
+        {
           to: "/alerting",
           text: "Alerting",
           icon: <RiAlarmWarningLine />,
@@ -251,6 +261,12 @@ const Sidebar: FunctionComponent<SidebarProps> = ({ variant = "rail" }) => {
           text: "Maintenance",
           icon: <IoBuildOutline />,
           iconColor: "semantic.maintenance",
+        },
+        {
+          to: "/changelogs",
+          text: "Changelogs",
+          icon: <IoNewspaperOutline />,
+          iconColor: "semantic.pages",
         },
         {
           to: "/status-pages",

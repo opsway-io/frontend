@@ -41,8 +41,10 @@ import type {
 } from "../../../../api/endpoints/suite";
 import Placeholder from "../../../../components/Placeholder/Placeholder";
 import {
+  useLogSettings,
   useSetActivePantomathProduct,
   useTeamUsage,
+  useUpdateLogSettings,
   useUpdateOverageSettings,
 } from "../../../../hooks/suite.query";
 import { usePlatformProducts } from "../../../../hooks/platform.query";
@@ -239,10 +241,13 @@ const UsageTab: FunctionComponent<UsageTabProps> = ({ embedded = false }) => {
   );
   const [draftAllowOverage, setDraftAllowOverage] = useState<boolean | null>(null);
   const [draftSpendCap, setDraftSpendCap] = useState<string | null>(null);
+  const [draftLogRetention, setDraftLogRetention] = useState<number | null>(null);
 
   const { data: usage, isPending, isError } = useTeamUsage(range);
   const { data: platformProducts } = usePlatformProducts();
+  const { data: logSettings } = useLogSettings();
   const updateOverage = useUpdateOverageSettings();
+  const updateLogRetention = useUpdateLogSettings();
   const setActivePantomath = useSetActivePantomathProduct();
 
   const isProductVisible = (
@@ -701,6 +706,9 @@ const UsageTab: FunctionComponent<UsageTabProps> = ({ embedded = false }) => {
               <StatPill label="Active Services" value={logSearch.activeServices} />
               <StatPill label="Log Trigger Rules" value={logSearch.triggerRules} />
               <StatPill label="Log-Triggered RCA" value={logSearch.logTriggeredInvestigations} />
+              {logSearch.retentionDays && (
+                <StatPill label="Hot Retention" value={`${logSearch.retentionDays}d`} />
+              )}
             </Box>
           </Card>
         )}
@@ -743,6 +751,92 @@ const UsageTab: FunctionComponent<UsageTabProps> = ({ embedded = false }) => {
           </Card>
         )}
       </Box>
+      )}
+
+      {/* Log Search Custom Retention Quick-Configure (Hub / Cross-Suite View) */}
+      {!scopedProduct && isProductVisible("log_search") && logSettings && (
+        <Card variant="outlined" sx={{ bgcolor: "background.surface" }}>
+          <Stack
+            direction={{ xs: "column", md: "row" }}
+            justifyContent="space-between"
+            alignItems={{ xs: "flex-start", md: "center" }}
+            spacing={2}
+          >
+            <Box>
+              <Stack direction="row" spacing={1} alignItems="center">
+                <Typography level="title-sm">
+                  Log Search Custom Retention Window
+                </Typography>
+                <Chip size="sm" variant="soft" color="primary">
+                  Up to {logSettings.maxRetentionDays}d on {logSettings.tier}
+                </Chip>
+              </Stack>
+              <Typography level="body-xs" textColor="text.tertiary" sx={{ mt: 0.25 }}>
+                Configure hot retention here or open Log Search for drop filters, PII redaction, and cold spillover replay.
+              </Typography>
+            </Box>
+            <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap" useFlexGap>
+              <Input
+                size="sm"
+                type="number"
+                aria-label="Log retention days"
+                slotProps={{
+                  input: { min: 1, max: logSettings.maxRetentionDays },
+                }}
+                value={draftLogRetention ?? logSettings.retentionDays}
+                onChange={(e) =>
+                  setDraftLogRetention(
+                    Math.max(1, Number(e.target.value) || 1),
+                  )
+                }
+                endDecorator={<Typography level="body-xs">days</Typography>}
+                sx={{ width: 120 }}
+              />
+              <Button
+                size="sm"
+                loading={updateLogRetention.isPending}
+                disabled={
+                  draftLogRetention === null ||
+                  draftLogRetention === logSettings.retentionDays
+                }
+                onClick={() => {
+                  if (draftLogRetention === null) return;
+                  updateLogRetention.mutate(
+                    { retentionDays: draftLogRetention },
+                    {
+                      onSuccess: (updated) => {
+                        setDraftLogRetention(null);
+                        enqueueSnackbar(
+                          `Log Search retention updated to ${updated.retentionDays} days`,
+                          { variant: "success" },
+                        );
+                      },
+                      onError: (err) => {
+                        enqueueSnackbar(
+                          err instanceof Error
+                            ? err.message
+                            : "Failed to update log retention",
+                          { variant: "error" },
+                        );
+                      },
+                    },
+                  );
+                }}
+              >
+                Save Retention
+              </Button>
+              <Button
+                size="sm"
+                variant="outlined"
+                color="neutral"
+                component="a"
+                href="https://logs.opsway.eu/?view=policies"
+              >
+                Full Log Policies ↗
+              </Button>
+            </Stack>
+          </Stack>
+        </Card>
       )}
 
       {/* Daily Consumption Trend Chart */}

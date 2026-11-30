@@ -6,6 +6,7 @@ export interface IGetTeamResponse {
   displayName: string;
   paymentPlan: string;
   avatarUrl: string;
+  weeklyReportEnabled?: boolean;
   slackWebhookUrl?: string;
   discordWebhookUrl?: string;
   telegramChatId?: string;
@@ -26,6 +27,7 @@ export async function getTeam(
 
 export interface IPutTeamRequest {
   displayName: string;
+  weeklyReportEnabled?: boolean;
   slackWebhookUrl?: string;
   discordWebhookUrl?: string;
   telegramChatId?: string;
@@ -40,6 +42,18 @@ export async function putTeam(
   data: IPutTeamRequest,
 ): Promise<void> {
   await client.put(`/v1/teams/${teamId}`, data);
+}
+
+export async function testTeamIntegration(
+  teamId: string | number,
+  channel: string,
+  target?: string,
+): Promise<{ status: string; channel: string; message?: string }> {
+  const response = await client.post(
+    `/v1/teams/${teamId}/integrations/test`,
+    { channel, ...(target !== undefined ? { target } : {}) },
+  );
+  return response.data;
 }
 
 export interface IGetTeamUsersResponse {
@@ -330,9 +344,13 @@ export async function getProducts(
   return response.data;
 }
 
-interface IGetApiKeysResponseApiKey {
+export interface IGetApiKeysResponseApiKey {
   id: number;
   name: string;
+  prefix?: string;
+  scopes?: string[];
+  expiresAt?: string | null;
+  lastUsedAt?: string | null;
   createdAt: string;
 }
 
@@ -351,6 +369,8 @@ export async function getApiKeys(
 
 export interface IPostApiKeyRequest {
   name: string;
+  scopes?: string[];
+  expiresInDays?: number;
 }
 
 export interface IPostApiKeyResponse {

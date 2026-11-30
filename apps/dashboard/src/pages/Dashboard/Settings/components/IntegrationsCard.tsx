@@ -8,11 +8,15 @@ import {
   Stack,
   Typography,
 } from "@mui/joy";
+import { isAxiosError } from "axios";
 import { enqueueSnackbar } from "notistack";
 import { FormEvent, FunctionComponent, useState } from "react";
 import { IoSparklesOutline } from "react-icons/io5";
 import { Link } from "react-router-dom";
-import { IGetTeamResponse } from "../../../../api/endpoints/teams";
+import {
+  IGetTeamResponse,
+  testTeamIntegration,
+} from "../../../../api/endpoints/teams";
 import SettingsCard from "../../../../components/SettingsCard/SettingsCard";
 import { useMutateCurrentTeam } from "../../../../hooks/team.query";
 import { getSubdomainMode } from "../../../../routes/subdomain";
@@ -35,6 +39,7 @@ const IntegrationsCard: FunctionComponent<IntegrationsCardProps> = ({
 }) => {
   const { mutate, isPending } = useMutateCurrentTeam();
   const [values, setValues] = useState(() => valuesFromTeam(team));
+  const [testingKey, setTestingKey] = useState<IntegrationKey | null>(null);
 
   const initialValues = valuesFromTeam(team);
   const changed = INTEGRATION_FIELDS.some(
@@ -45,8 +50,9 @@ const IntegrationsCard: FunctionComponent<IntegrationsCardProps> = ({
     e.preventDefault();
     if (!changed) return;
 
+    // Send empty string "" when cleared so backend normalizeOptionalField clears the DB pointer!
     const changes = Object.fromEntries(
-      INTEGRATION_FIELDS.map(({ key }) => [key, values[key] || undefined]),
+      INTEGRATION_FIELDS.map(({ key }) => [key, values[key].trim()]),
     );
 
     mutate(toTeamUpdateRequest(team, changes), {
@@ -59,6 +65,27 @@ const IntegrationsCard: FunctionComponent<IntegrationsCardProps> = ({
     });
   };
 
+  const handleTest = async (key: IntegrationKey, label: string) => {
+    const target = values[key].trim();
+    if (!target) return;
+    setTestingKey(key);
+    try {
+      const res = await testTeamIntegration(team.id, key, target);
+      enqueueSnackbar(res.message || `Test notification sent to ${label}`, {
+        variant: "success",
+      });
+    } catch (err) {
+      const msg = isAxiosError(err)
+        ? err.response?.data?.message
+        : undefined;
+      enqueueSnackbar(msg || `Failed to test ${label}`, {
+        variant: "error",
+      });
+    } finally {
+      setTestingKey(null);
+    }
+  };
+
   const subdomainMode = getSubdomainMode();
   const isHubOrLocal = subdomainMode === "hub" || subdomainMode === "local";
 
@@ -67,7 +94,7 @@ const IntegrationsCard: FunctionComponent<IntegrationsCardProps> = ({
       <form onSubmit={handleSubmit}>
         <SettingsCard
           title="Notification integrations"
-          description="Connect your workspace to chat tools and webhooks shared across Monitoring, Log Search, and Autonomous Agents."
+          description="Connect your workspace to chat tools and webhooks shared across Monitoring, Log Search, and Autonomous Agents. Clear any field and click Save to disconnect it."
           actions={
             <Button type="submit" disabled={!changed} loading={isPending}>
               Save
@@ -82,6 +109,18 @@ const IntegrationsCard: FunctionComponent<IntegrationsCardProps> = ({
                 placeholder={field.placeholder}
                 onChange={(e) =>
                   setValues((prev) => ({ ...prev, [field.key]: e.target.value }))
+                }
+                endDecorator={
+                  <Button
+                    size="sm"
+                    variant="soft"
+                    color="neutral"
+                    disabled={!values[field.key].trim()}
+                    loading={testingKey === field.key}
+                    onClick={() => handleTest(field.key, field.label)}
+                  >
+                    Test
+                  </Button>
                 }
               />
               <FormHelperText>{field.description}</FormHelperText>

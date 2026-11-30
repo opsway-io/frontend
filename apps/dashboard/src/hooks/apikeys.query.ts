@@ -28,9 +28,11 @@ export const useCreateApiKey = () => {
   const teamId = useAuthenticationStore((state) => state.currentTeamId);
 
   return useMutation({
-    mutationFn: (name: string) => {
+    mutationFn: (payload: string | TeamsAPI.IPostApiKeyRequest) => {
       if (!teamId) return Promise.reject(new Error("No team selected"));
-      return TeamsAPI.createApiKey(teamId, { name });
+      const req: TeamsAPI.IPostApiKeyRequest =
+        typeof payload === "string" ? { name: payload } : payload;
+      return TeamsAPI.createApiKey(teamId, req);
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: apiKeysQueryKey(teamId) });

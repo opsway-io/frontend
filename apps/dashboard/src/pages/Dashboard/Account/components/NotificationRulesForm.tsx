@@ -110,6 +110,8 @@ const NotificationRulesForm: FunctionComponent<NotificationRulesFormProps> = ({
                     <Option value="email">Email</Option>
                     <Option value="sms">SMS</Option>
                     <Option value="voice">Voice</Option>
+                    <Option value="slack">Slack (Team Integration)</Option>
+                    <Option value="webhook">Webhook (Team Integration)</Option>
                   </Select>
                 </FormControl>
               )}

@@ -14,6 +14,6 @@ export const toUserUpdateRequest = (
   name: user.name,
   email: user.email,
   displayName: user.displayName ?? "",
-  phoneNumber: user.phoneNumber || undefined,
+  phoneNumber: user.phoneNumber ?? "",
   ...changes,
 });

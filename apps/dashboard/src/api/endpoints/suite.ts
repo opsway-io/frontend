@@ -241,6 +241,17 @@ export async function approveRemediation(
   return res.data;
 }
 
+export async function rejectRemediation(
+  teamId: number,
+  investigationId: number,
+  actionId: number
+): Promise<IncidentInvestigation> {
+  const res = await client.post(
+    `/v1/teams/${teamId}/investigations/${investigationId}/remediations/${actionId}/reject`
+  );
+  return res.data;
+}
+
 export async function getLogSearchServices(teamId: number): Promise<{ services: string[] }> {
   const res = await client.get(`/v1/teams/${teamId}/logs/services`);
   return res.data;
@@ -330,6 +341,32 @@ export interface LogSearchUsage {
   activeServices: number;
   triggerRules: number;
   logTriggeredInvestigations: number;
+  retentionDays?: number;
+  maxRetentionDays?: number;
+}
+
+export interface LogSettings {
+  tier: "FREE" | "PRO" | "ENTERPRISE";
+  retentionDays: number;
+  maxRetentionDays: number;
+  coldRetentionDays: number;
+  redactPii: boolean;
+  redactCustomPatterns: string[];
+  dropDebug: boolean;
+  dropHealthchecks: boolean;
+}
+
+export async function getLogSettings(teamId: number): Promise<LogSettings> {
+  const res = await client.get(`/v1/teams/${teamId}/log-settings`);
+  return res.data;
+}
+
+export async function updateLogSettings(
+  teamId: number,
+  payload: Partial<LogSettings>
+): Promise<LogSettings> {
+  const res = await client.put(`/v1/teams/${teamId}/log-settings`, payload);
+  return res.data;
 }
 
 export interface ManagedAgentUsage {
@@ -530,8 +567,14 @@ export async function queryPantomath(
 export interface PantomathProductReposResponse {
   product: string;
   repos: string[];
+  configuredRepos?: string[];
   count: number;
   source: string;
+  branch?: string | null;
+  excludePatterns?: string[];
+  hasGithubToken?: boolean;
+  lastSyncedAt?: string | null;
+  lastError?: string | null;
   raw?: string;
 }
 
@@ -545,7 +588,13 @@ export async function getPantomathProductRepos(
   return res.data;
 }
 
-export interface CreatePantomathProductPayload {
+export interface PantomathIndexingOptions {
+  branch?: string;
+  excludePatterns?: string[];
+  githubToken?: string;
+}
+
+export interface CreatePantomathProductPayload extends PantomathIndexingOptions {
   product: string;
   repos: string[];
 }
@@ -569,11 +618,46 @@ export async function createPantomathProduct(
 export async function addPantomathProductRepos(
   teamId: number,
   product: string,
-  repos: string[]
+  repos: string[],
+  opts?: PantomathIndexingOptions
 ): Promise<CreatePantomathProductResponse> {
   const res = await client.post(
     `/v1/teams/${teamId}/pantomath/products/${encodeURIComponent(product)}/repos`,
-    { repos }
+    { repos, ...opts }
+  );
+  return res.data;
+}
+
+export async function deletePantomathProduct(
+  teamId: number,
+  product: string
+): Promise<{ status: string; product: string }> {
+  const res = await client.delete(
+    `/v1/teams/${teamId}/pantomath/products/${encodeURIComponent(product)}`
+  );
+  return res.data;
+}
+
+export async function syncPantomathProduct(
+  teamId: number,
+  product: string,
+  opts?: PantomathIndexingOptions
+): Promise<{ status: string; product: string; queuedRepos?: string[] }> {
+  const res = await client.post(
+    `/v1/teams/${teamId}/pantomath/products/${encodeURIComponent(product)}/sync`,
+    opts || {}
+  );
+  return res.data;
+}
+
+export async function deletePantomathProductRepo(
+  teamId: number,
+  product: string,
+  repo: string
+): Promise<{ status: string; product: string; repos: string[] }> {
+  const res = await client.delete(
+    `/v1/teams/${teamId}/pantomath/products/${encodeURIComponent(product)}/repos`,
+    { data: { repo }, params: { repo } }
   );
   return res.data;
 }

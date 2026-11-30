@@ -33,7 +33,7 @@ const ContactCard: FunctionComponent<ContactCardProps> = ({ user }) => {
     mutate(
       toUserUpdateRequest(user, {
         email,
-        phoneNumber: phoneNumber || undefined,
+        phoneNumber: phoneNumber.trim(),
       }),
       {
         onSuccess: () => {

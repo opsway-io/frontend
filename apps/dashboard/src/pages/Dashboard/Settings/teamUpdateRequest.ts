@@ -12,6 +12,7 @@ export const toTeamUpdateRequest = (
   changes: Partial<IPutTeamRequest>,
 ): IPutTeamRequest => ({
   displayName: team.displayName ?? "",
+  weeklyReportEnabled: team.weeklyReportEnabled,
   slackWebhookUrl: team.slackWebhookUrl,
   discordWebhookUrl: team.discordWebhookUrl,
   telegramChatId: team.telegramChatId,

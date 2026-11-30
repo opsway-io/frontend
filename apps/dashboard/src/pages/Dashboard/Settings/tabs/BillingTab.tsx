@@ -90,6 +90,14 @@ function getProductQuotasAndStats(
           { label: "Active Services", value: usage.products.logSearch.activeServices },
           { label: "Trigger Rules", value: usage.products.logSearch.triggerRules },
           { label: "Log-Triggered RCAs", value: usage.products.logSearch.logTriggeredInvestigations },
+          ...(usage.products.logSearch.retentionDays
+            ? [
+                {
+                  label: "Hot Retention",
+                  value: `${usage.products.logSearch.retentionDays}d`,
+                },
+              ]
+            : []),
         ],
       };
     case "pantomath":

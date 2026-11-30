@@ -8,6 +8,7 @@ type TeamTab = "people" | "invitations";
 interface TeamMember {
   id: number;
   name?: string;
+  displayName?: string;
   email: string;
   role: string;
 }
@@ -23,6 +24,7 @@ export function TeamPanel() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [currentUserId, setCurrentUserId] = useState<number | null>(null);
   const [teamId, setTeamId] = useState<number | null>(null);
   const [teamName, setTeamName] = useState<string>("");
   const [myRole, setMyRole] = useState<string>("MEMBER");
@@ -32,13 +34,15 @@ export function TeamPanel() {
   const [inviteRole, setInviteRole] = useState<"MEMBER" | "ADMIN">("MEMBER");
   const [submitting, setSubmitting] = useState(false);
 
-  const canManageInvites = myRole === "OWNER" || myRole === "ADMIN";
+  const canManageTeam = myRole === "OWNER" || myRole === "ADMIN";
+  const isOwner = myRole === "OWNER";
 
   const fetchTeamData = useCallback(async () => {
     const session = await resolveOpswaySession();
     if (!session.authenticated || !session.teamId) {
       return {
         error: session.error,
+        userId: null as number | null,
         teamId: null as number | null,
         teamName: "",
         myRole: "MEMBER",
@@ -51,7 +55,7 @@ export function TeamPanel() {
     const isAdminOrOwner = role === "OWNER" || role === "ADMIN";
 
     const [usersRes, invitesRes] = await Promise.all([
-      fetch(`${OPSWAY_API_URL}/v1/teams/${session.teamId}/users`, {
+      fetch(`${OPSWAY_API_URL}/v1/teams/${session.teamId}/users?limit=100`, {
         credentials: "include",
       }),
       isAdminOrOwner
@@ -66,6 +70,7 @@ export function TeamPanel() {
 
     return {
       error: null as string | null,
+      userId: session.userId,
       teamId: session.teamId,
       teamName: session.team?.displayName || session.team?.name || "",
       myRole: role,
@@ -80,6 +85,7 @@ export function TeamPanel() {
     try {
       const res = await fetchTeamData();
       setError(res.error);
+      setCurrentUserId(res.userId);
       setTeamId(res.teamId);
       setTeamName(res.teamName);
       setMyRole(res.myRole);
@@ -98,6 +104,7 @@ export function TeamPanel() {
       .then((res) => {
         if (cancelled) return;
         setError(res.error);
+        setCurrentUserId(res.userId);
         setTeamId(res.teamId);
         setTeamName(res.teamName);
         setMyRole(res.myRole);
@@ -115,6 +122,75 @@ export function TeamPanel() {
       cancelled = true;
     };
   }, [fetchTeamData]);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const onTeamChange = () => {
+      void reload();
+    };
+    window.addEventListener("opsway-team-changed", onTeamChange);
+    return () => window.removeEventListener("opsway-team-changed", onTeamChange);
+  }, [reload]);
+
+  const handleUpdateMemberRole = async (member: TeamMember, nextRole: string) => {
+    if (!teamId || !canManageTeam) return;
+    setSubmitting(true);
+    setNotice(null);
+    setError(null);
+    try {
+      const res = await fetch(
+        `${OPSWAY_API_URL}/v1/teams/${teamId}/users/${member.id}`,
+        {
+          method: "PUT",
+          credentials: "include",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ role: nextRole }),
+        },
+      );
+      if (!res.ok) {
+        throw new Error(`Failed to update member role (${res.status})`);
+      }
+      setNotice(
+        `Updated ${member.displayName || member.name || member.email} to ${nextRole}.`,
+      );
+      await reload();
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Failed to update member role.",
+      );
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleRemoveMember = async (member: TeamMember) => {
+    if (!teamId || !canManageTeam) return;
+    setSubmitting(true);
+    setNotice(null);
+    setError(null);
+    try {
+      const res = await fetch(
+        `${OPSWAY_API_URL}/v1/teams/${teamId}/users/${member.id}`,
+        {
+          method: "DELETE",
+          credentials: "include",
+        },
+      );
+      if (!res.ok) {
+        throw new Error(`Failed to remove team member (${res.status})`);
+      }
+      setNotice(
+        `Removed ${member.displayName || member.name || member.email} from workspace.`,
+      );
+      await reload();
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Failed to remove team member.",
+      );
+    } finally {
+      setSubmitting(false);
+    }
+  };
 
   const handleSendInvite = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -208,7 +284,7 @@ export function TeamPanel() {
         >
           People ({members.length})
         </button>
-        {canManageInvites && (
+        {canManageTeam && (
           <button
             type="button"
             onClick={() => setActiveTab("invitations")}
@@ -256,36 +332,90 @@ export function TeamPanel() {
                   <tr className="border-b border-white/[0.08] text-[#7c8494]">
                     <th className="py-3 px-4 font-medium">Member</th>
                     <th className="py-3 px-4 font-medium">Email</th>
-                    <th className="py-3 px-4 font-medium text-right">Role</th>
+                    <th className="py-3 px-4 font-medium">Role</th>
+                    {canManageTeam && (
+                      <th className="py-3 px-4 font-medium text-right">
+                        Action
+                      </th>
+                    )}
                   </tr>
                 </thead>
                 <tbody>
                   {members.length === 0 ? (
                     <tr>
                       <td
-                        colSpan={3}
+                        colSpan={canManageTeam ? 4 : 3}
                         className="py-6 px-4 text-center text-[#7c8494]"
                       >
                         No team members found.
                       </td>
                     </tr>
                   ) : (
-                    members.map((m) => (
-                      <tr
-                        key={m.id}
-                        className="border-b border-white/[0.05] text-[#e7e9ee]"
-                      >
-                        <td className="py-3 px-4 font-medium">
-                          {m.name || m.email}
-                        </td>
-                        <td className="py-3 px-4 text-[#a3aab7]">{m.email}</td>
-                        <td className="py-3 px-4 text-right">
-                          <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-white/[0.08] text-[#cbd5e1]">
-                            {m.role}
-                          </span>
-                        </td>
-                      </tr>
-                    ))
+                    members.map((m) => {
+                      const memberRole = (m.role || "MEMBER").toUpperCase();
+                      const isSelf = currentUserId === m.id;
+                      const isTargetOwner = memberRole === "OWNER";
+                      const canEditRole =
+                        canManageTeam && !isSelf && (!isTargetOwner || isOwner);
+                      const canRemove =
+                        canManageTeam && !isSelf && !isTargetOwner;
+
+                      return (
+                        <tr
+                          key={m.id}
+                          className="border-b border-white/[0.05] text-[#e7e9ee]"
+                        >
+                          <td className="py-3 px-4 font-medium">
+                            {m.displayName || m.name || m.email}
+                            {isSelf ? (
+                              <span className="ml-1.5 text-[10px] text-[#7c8494]">
+                                (you)
+                              </span>
+                            ) : null}
+                          </td>
+                          <td className="py-3 px-4 text-[#a3aab7]">{m.email}</td>
+                          <td className="py-3 px-4">
+                            {canEditRole ? (
+                              <select
+                                value={memberRole}
+                                disabled={submitting}
+                                onChange={(e) =>
+                                  handleUpdateMemberRole(m, e.target.value)
+                                }
+                                aria-label={`Role for ${m.email}`}
+                                className="bg-[#161920] border border-white/10 rounded-md px-2.5 py-1 text-xs text-[#e7e9ee] outline-none"
+                              >
+                                <option value="MEMBER">MEMBER</option>
+                                <option value="ADMIN">ADMIN</option>
+                                {isOwner && <option value="OWNER">OWNER</option>}
+                              </select>
+                            ) : (
+                              <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-white/[0.08] text-[#cbd5e1]">
+                                {memberRole}
+                              </span>
+                            )}
+                          </td>
+                          {canManageTeam && (
+                            <td className="py-3 px-4 text-right">
+                              {canRemove ? (
+                                <button
+                                  type="button"
+                                  disabled={submitting}
+                                  onClick={() => handleRemoveMember(m)}
+                                  className="px-2.5 py-1 rounded-md border border-red-500/30 text-red-300 text-[11px] bg-transparent cursor-pointer hover:bg-red-500/10"
+                                >
+                                  Remove
+                                </button>
+                              ) : (
+                                <span className="text-[11px] text-[#7c8494]">
+                                  —
+                                </span>
+                              )}
+                            </td>
+                          )}
+                        </tr>
+                      );
+                    })
                   )}
                 </tbody>
               </table>

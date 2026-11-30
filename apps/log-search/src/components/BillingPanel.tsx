@@ -80,6 +80,8 @@ interface LogSearchUsagePayload {
       activeServices: number;
       triggerRules: number;
       logTriggeredInvestigations: number;
+      retentionDays?: number;
+      maxRetentionDays?: number;
     };
   };
   timeseries?: DailyUsagePoint[];
@@ -101,7 +103,11 @@ function formatBytes(bytes: number): string {
   return `${bytes} B`;
 }
 
-export function BillingPanel() {
+export function BillingPanel({
+  onOpenPolicies,
+}: {
+  onOpenPolicies?: () => void;
+} = {}) {
   const [range, setRange] = useState<UsageRange>("current_cycle");
   const [trendMetric, setTrendMetric] = useState<LogTrendMetric>("logMb");
   const [loading, setLoading] = useState(true);
@@ -200,6 +206,15 @@ export function BillingPanel() {
       cancelled = true;
     };
   }, [fetchBillingState, range]);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const onTeamChange = () => {
+      void loadData(range);
+    };
+    window.addEventListener("opsway-team-changed", onTeamChange);
+    return () => window.removeEventListener("opsway-team-changed", onTeamChange);
+  }, [loadData, range]);
 
   const returnUrl =
     typeof window !== "undefined"
@@ -452,6 +467,14 @@ export function BillingPanel() {
           label: "Log-Triggered RCAs",
           value: usage.products.logSearch.logTriggeredInvestigations,
         },
+        ...(usage.products.logSearch.retentionDays
+          ? [
+              {
+                label: "Hot Retention",
+                value: `${usage.products.logSearch.retentionDays}d`,
+              },
+            ]
+          : []),
       ]
     : [];
   const topLogServices = usage?.topConsumers?.logServices ?? [];
@@ -520,6 +543,38 @@ export function BillingPanel() {
         onOpenCustomerPortal={handleOpenPortal}
         onResumeSubscription={handleResume}
       />
+
+      {/* Retention & Ingestion Policy Quick Card */}
+      <div className="rounded-xl bg-[#1d2128] border border-white/[0.09] px-5 py-4 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <div className="text-sm font-semibold text-[#e7e9ee]">
+            Custom Log Retention &amp; Ingestion Policies
+            {usage?.products?.logSearch?.retentionDays
+              ? ` — ${usage.products.logSearch.retentionDays}d active (up to ${usage.products.logSearch.maxRetentionDays ?? 7}d on your plan)`
+              : ""}
+          </div>
+          <div className="text-xs text-[#7c8494] mt-0.5">
+            Customize hot &amp; cold retention windows, drop noisy DEBUG or
+            healthcheck logs to save quota, and configure PII redaction.
+          </div>
+        </div>
+        {onOpenPolicies ? (
+          <button
+            type="button"
+            onClick={onOpenPolicies}
+            className="px-3.5 py-1.5 rounded-lg border border-[#5185a5]/50 bg-[#5185a5]/15 text-[#adc9dc] text-xs font-semibold hover:bg-[#5185a5]/25 cursor-pointer"
+          >
+            Configure Retention &amp; Policies →
+          </button>
+        ) : (
+          <a
+            href="/?view=policies"
+            className="px-3.5 py-1.5 rounded-lg border border-[#5185a5]/50 bg-[#5185a5]/15 text-[#adc9dc] text-xs font-semibold hover:bg-[#5185a5]/25 no-underline"
+          >
+            Configure Retention &amp; Policies →
+          </a>
+        )}
+      </div>
 
       {/* Analytics Header: Range Selector, Cycle Reset & CSV Export */}
       <div className="flex flex-wrap items-center justify-between gap-3 pt-2">

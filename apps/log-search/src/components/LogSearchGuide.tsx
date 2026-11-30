@@ -127,8 +127,8 @@ export function LogSearchGuide({
           Log Search Guide
         </Typography>
         <Typography sx={{ fontSize: "1rem", color: "#a3aab7" }}>
-          Sub-second ClickHouse SQL &amp; Milvus vector semantic log exploration
-          with live SSE tailing.
+          Sub-second structured SQL, LogQL &amp; Milvus vector semantic log
+          exploration with live SSE tailing.
         </Typography>
       </div>
 
@@ -175,9 +175,9 @@ export function LogSearchGuide({
             </div>
             <Typography sx={{ color: "#a3aab7", fontSize: "0.925rem", lineHeight: 1.6 }}>
               Opsway Log Search is a high-throughput observability engine
-              combining ClickHouse columnar storage for sub-second structured
-              SQL filtering with Milvus vector embeddings for natural-language
-              semantic log search and anomaly clustering.
+              combining Milvus scalar &amp; vector indexing with SQLite metadata
+              for sub-second SQL/LogQL filtering, natural-language semantic log
+              search, and customizable per-tenant retention.
             </Typography>
           </div>
 

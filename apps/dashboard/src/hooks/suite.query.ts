@@ -18,12 +18,20 @@ import {
   getPantomathProductRepos,
   createPantomathProduct,
   addPantomathProductRepos,
+  deletePantomathProduct,
+  syncPantomathProduct,
+  deletePantomathProductRepo,
+  PantomathIndexingOptions,
   CreatePantomathProductPayload,
   PantomathQueryPayload,
+  getLogSettings,
+  updateLogSettings,
+  LogSettings,
   updateOverageSettings,
   UsageRange,
   triggerInvestigation,
   approveRemediation,
+  rejectRemediation,
   testAgentActionNotification,
   updateAgentConfig,
   updateEntitlement,
@@ -161,6 +169,43 @@ export function useApproveRemediation(incidentId: number) {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["incidentInvestigations", currentTeamId, incidentId] });
       queryClient.invalidateQueries({ queryKey: ["incidents", currentTeamId] });
+    },
+  });
+}
+
+export function useRejectRemediation(incidentId: number) {
+  const queryClient = useQueryClient();
+  const currentTeamId = useAuthenticationStore((s) => s.currentTeamId);
+
+  return useMutation({
+    mutationFn: ({ investigationId, actionId }: { investigationId: number; actionId: number }) =>
+      rejectRemediation(currentTeamId || 1, investigationId, actionId),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["incidentInvestigations", currentTeamId, incidentId] });
+      queryClient.invalidateQueries({ queryKey: ["incidents", currentTeamId] });
+    },
+  });
+}
+
+export function useLogSettings() {
+  const currentTeamId = useAuthenticationStore((s) => s.currentTeamId);
+  return useQuery({
+    queryKey: ["logSettings", currentTeamId],
+    queryFn: () => getLogSettings(currentTeamId || 1),
+    enabled: !!currentTeamId,
+  });
+}
+
+export function useUpdateLogSettings() {
+  const queryClient = useQueryClient();
+  const currentTeamId = useAuthenticationStore((s) => s.currentTeamId);
+
+  return useMutation({
+    mutationFn: (payload: Partial<LogSettings>) =>
+      updateLogSettings(currentTeamId || 1, payload),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["logSettings", currentTeamId] });
+      queryClient.invalidateQueries({ queryKey: ["teamUsage", currentTeamId] });
     },
   });
 }
@@ -307,8 +352,65 @@ export function useAddPantomathProductRepos() {
   const queryClient = useQueryClient();
   const currentTeamId = useAuthenticationStore((s) => s.currentTeamId);
   return useMutation({
-    mutationFn: ({ product, repos }: { product: string; repos: string[] }) =>
-      addPantomathProductRepos(currentTeamId || 1, product, repos),
+    mutationFn: ({
+      product,
+      repos,
+      opts,
+    }: {
+      product: string;
+      repos: string[];
+      opts?: PantomathIndexingOptions;
+    }) => addPantomathProductRepos(currentTeamId || 1, product, repos, opts),
+    onSuccess: (_data, variables) => {
+      queryClient.invalidateQueries({ queryKey: ["teamUsage", currentTeamId] });
+      queryClient.invalidateQueries({
+        queryKey: ["pantomathProductRepos", currentTeamId, variables.product],
+      });
+    },
+  });
+}
+
+export function useDeletePantomathProduct() {
+  const queryClient = useQueryClient();
+  const currentTeamId = useAuthenticationStore((s) => s.currentTeamId);
+  return useMutation({
+    mutationFn: (product: string) =>
+      deletePantomathProduct(currentTeamId || 1, product),
+    onSuccess: (_data, product) => {
+      queryClient.invalidateQueries({ queryKey: ["teamUsage", currentTeamId] });
+      queryClient.removeQueries({
+        queryKey: ["pantomathProductRepos", currentTeamId, product],
+      });
+    },
+  });
+}
+
+export function useSyncPantomathProduct() {
+  const queryClient = useQueryClient();
+  const currentTeamId = useAuthenticationStore((s) => s.currentTeamId);
+  return useMutation({
+    mutationFn: ({
+      product,
+      opts,
+    }: {
+      product: string;
+      opts?: PantomathIndexingOptions;
+    }) => syncPantomathProduct(currentTeamId || 1, product, opts),
+    onSuccess: (_data, variables) => {
+      queryClient.invalidateQueries({ queryKey: ["teamUsage", currentTeamId] });
+      queryClient.invalidateQueries({
+        queryKey: ["pantomathProductRepos", currentTeamId, variables.product],
+      });
+    },
+  });
+}
+
+export function useDeletePantomathProductRepo() {
+  const queryClient = useQueryClient();
+  const currentTeamId = useAuthenticationStore((s) => s.currentTeamId);
+  return useMutation({
+    mutationFn: ({ product, repo }: { product: string; repo: string }) =>
+      deletePantomathProductRepo(currentTeamId || 1, product, repo),
     onSuccess: (_data, variables) => {
       queryClient.invalidateQueries({ queryKey: ["teamUsage", currentTeamId] });
       queryClient.invalidateQueries({

@@ -27,11 +27,13 @@ import {
 import { FunctionComponent, useState } from "react";
 import { Helmet } from "react-helmet";
 import {
+  IoAddOutline,
   IoBookOutline,
   IoCheckmark,
   IoCheckmarkCircle,
   IoChevronDown,
   IoChevronForward,
+  IoCloseCircleOutline,
   IoCopyOutline,
   IoHardwareChipOutline,
   IoOpenOutline,
@@ -39,20 +41,26 @@ import {
   IoPulseOutline,
   IoSettingsOutline,
   IoSparklesOutline,
+  IoTrashOutline,
 } from "react-icons/io5";
 import { PiFireSimpleBold } from "react-icons/pi";
 import { Link, useSearchParams } from "react-router-dom";
 import { enqueueSnackbar } from "notistack";
 import AgentInsightsBanner from "../../../components/AgentInsightsBanner/AgentInsightsBanner";
-import AgentNotificationsSection from "./components/AgentNotificationsSection";
+import { AgentNotificationsSection } from "./components/AgentNotificationsSection";
 import AgentTriggersPanel from "./components/AgentTriggersPanel";
-import { AgentConfig } from "../../../api/endpoints/suite";
+import {
+  AgentConfig,
+  ExternalMCPServerConfig,
+  RemediationPlaybookConfig,
+} from "../../../api/endpoints/suite";
 import Container from "../../../components/Container/Container";
 import { useIncidents } from "../../../hooks/incidents.query";
 import {
   useAgentConfig,
   useApproveRemediation,
   useIncidentInvestigations,
+  useRejectRemediation,
   useTriggerInvestigation,
   useUpdateAgentConfig,
 } from "../../../hooks/suite.query";
@@ -267,6 +275,7 @@ const InvestigationsView: FunctionComponent<InvestigationsViewProps> = ({
   const { data, isPending } = useIncidentInvestigations(targetIncidentId);
   const triggerInvestigation = useTriggerInvestigation(targetIncidentId);
   const approveRemediation = useApproveRemediation(targetIncidentId);
+  const rejectRemediation = useRejectRemediation(targetIncidentId);
 
   const [promptModalOpen, setPromptModalOpen] = useState(false);
   const [userPrompt, setUserPrompt] = useState("");
@@ -447,7 +456,9 @@ const InvestigationsView: FunctionComponent<InvestigationsViewProps> = ({
                               color={
                                 act.status === "VERIFIED" || act.status === "EXECUTED"
                                   ? "success"
-                                  : "warning"
+                                  : act.status === "REJECTED" || act.status === "FAILED"
+                                    ? "danger"
+                                    : "warning"
                               }
                             >
                               {act.status}
@@ -469,29 +480,54 @@ const InvestigationsView: FunctionComponent<InvestigationsViewProps> = ({
                         </Box>
 
                         {act.status === "PENDING_APPROVAL" && (
-                          <Button
-                            size="sm"
-                            variant="solid"
-                            color="warning"
-                            loading={approveRemediation.isPending}
-                            onClick={() =>
-                              approveRemediation.mutate(
-                                {
-                                  investigationId: latest.id,
-                                  actionId: act.id,
-                                },
-                                {
-                                  onSuccess: () =>
-                                    enqueueSnackbar("Remediation action executed & verified", {
-                                      variant: "success",
-                                    }),
-                                }
-                              )
-                            }
-                            startDecorator={<IoCheckmarkCircle />}
-                          >
-                            Approve & Execute
-                          </Button>
+                          <Stack direction="row" spacing={1} alignItems="center">
+                            <Button
+                              size="sm"
+                              variant="outlined"
+                              color="danger"
+                              loading={rejectRemediation.isPending}
+                              onClick={() =>
+                                rejectRemediation.mutate(
+                                  {
+                                    investigationId: latest.id,
+                                    actionId: act.id,
+                                  },
+                                  {
+                                    onSuccess: () =>
+                                      enqueueSnackbar("Remediation action rejected", {
+                                        variant: "info",
+                                      }),
+                                  }
+                                )
+                              }
+                              startDecorator={<IoCloseCircleOutline />}
+                            >
+                              Reject
+                            </Button>
+                            <Button
+                              size="sm"
+                              variant="solid"
+                              color="warning"
+                              loading={approveRemediation.isPending}
+                              onClick={() =>
+                                approveRemediation.mutate(
+                                  {
+                                    investigationId: latest.id,
+                                    actionId: act.id,
+                                  },
+                                  {
+                                    onSuccess: () =>
+                                      enqueueSnackbar("Remediation action executed & verified", {
+                                        variant: "success",
+                                      }),
+                                  }
+                                )
+                              }
+                              startDecorator={<IoCheckmarkCircle />}
+                            >
+                              Approve &amp; Execute
+                            </Button>
+                          </Stack>
                         )}
                       </Stack>
                     </Card>
@@ -713,12 +749,67 @@ const PoliciesForm: FunctionComponent<{ config: AgentConfig }> = ({ config }) =>
   const [autoConsensus, setAutoConsensus] = useState(config.autoTriggerOnConsensus ?? true);
   const [autoAnomaly, setAutoAnomaly] = useState(config.autoTriggerOnAnomaly ?? true);
   const [autoLogSpike, setAutoLogSpike] = useState(config.autoTriggerOnLogSpike ?? true);
+  const [minOccurrences, setMinOccurrences] = useState(config.minOccurrences ?? 1);
   const [cooldown, setCooldown] = useState(config.cooldownMinutes ?? 30);
   const [webhookUrl, setWebhookUrl] = useState(config.byoaWebhookUrl || "");
   const [webhookSecret, setWebhookSecret] = useState(config.byoaWebhookSecret || "");
   const [llmProvider, setLlmProvider] = useState(config.customLlmProvider || "openai");
+  const [llmBaseUrl, setLlmBaseUrl] = useState(config.customLlmBaseUrl || "");
   const [llmModel, setLlmModel] = useState(config.customLlmModel || "gpt-4o");
   const [llmApiKey, setLlmApiKey] = useState("");
+  const [externalMcpServers, setExternalMcpServers] = useState<ExternalMCPServerConfig[]>(
+    config.externalMcpServers ?? []
+  );
+  const [remediationPlaybooks, setRemediationPlaybooks] = useState<RemediationPlaybookConfig[]>(
+    config.remediationPlaybooks ?? []
+  );
+
+  // Draft inputs for adding External MCP Server & Remediation Playbook
+  const [mcpName, setMcpName] = useState("");
+  const [mcpUrl, setMcpUrl] = useState("");
+  const [mcpAuthHeader, setMcpAuthHeader] = useState("");
+
+  const [pbName, setPbName] = useState("");
+  const [pbPattern, setPbPattern] = useState("");
+  const [pbUrl, setPbUrl] = useState("");
+  const [pbMethod, setPbMethod] = useState("POST");
+  const [pbRequiresApproval, setPbRequiresApproval] = useState(true);
+
+  const handleAddMcpServer = () => {
+    if (!mcpName.trim() || !mcpUrl.trim()) return;
+    setExternalMcpServers((prev) => [
+      ...prev,
+      {
+        name: mcpName.trim(),
+        url: mcpUrl.trim(),
+        transport: "streamable-http",
+        authHeader: mcpAuthHeader.trim() || undefined,
+        enabled: true,
+      },
+    ]);
+    setMcpName("");
+    setMcpUrl("");
+    setMcpAuthHeader("");
+  };
+
+  const handleAddPlaybook = () => {
+    if (!pbName.trim() || !pbUrl.trim()) return;
+    setRemediationPlaybooks((prev) => [
+      ...prev,
+      {
+        id: `pb_${Date.now()}`,
+        name: pbName.trim(),
+        triggerPattern: pbPattern.trim() || "*",
+        actionType: "WEBHOOK",
+        targetUrl: pbUrl.trim(),
+        method: pbMethod,
+        requiresApproval: pbRequiresApproval,
+      },
+    ]);
+    setPbName("");
+    setPbPattern("");
+    setPbUrl("");
+  };
 
   const handleSave = () => {
     updateConfig.mutate(
@@ -731,13 +822,17 @@ const PoliciesForm: FunctionComponent<{ config: AgentConfig }> = ({ config }) =>
         autoTriggerOnConsensus: autoConsensus,
         autoTriggerOnAnomaly: autoAnomaly,
         autoTriggerOnLogSpike: autoLogSpike,
+        minOccurrences: Math.max(1, minOccurrences),
         cooldownMinutes: cooldown,
-        byoaWebhookUrl: webhookUrl || undefined,
+        byoaWebhookUrl: webhookUrl.trim(),
         byoaWebhookSecret:
           webhookSecret && webhookSecret !== "********" ? webhookSecret : undefined,
         customLlmProvider: llmProvider,
+        customLlmBaseUrl: llmBaseUrl.trim(),
         customLlmModel: llmModel,
         ...(llmApiKey ? { customLlmApiKey: llmApiKey } : {}),
+        externalMcpServers,
+        remediationPlaybooks,
       },
       {
         onSuccess: () =>
@@ -862,6 +957,14 @@ const PoliciesForm: FunctionComponent<{ config: AgentConfig }> = ({ config }) =>
             <FormControl>
               <FormLabel>Model Identifier</FormLabel>
               <Input value={llmModel} onChange={(e) => setLlmModel(e.target.value)} />
+            </FormControl>
+            <FormControl>
+              <FormLabel>Custom API Base URL (Optional — Ollama / vLLM / OpenRouter)</FormLabel>
+              <Input
+                placeholder="e.g. http://ollama.internal:11434/v1"
+                value={llmBaseUrl}
+                onChange={(e) => setLlmBaseUrl(e.target.value)}
+              />
             </FormControl>
             <FormControl>
               <FormLabel>Provider API Key</FormLabel>
@@ -989,15 +1092,207 @@ const PoliciesForm: FunctionComponent<{ config: AgentConfig }> = ({ config }) =>
               <Switch checked={autoLogSpike} onChange={(e) => setAutoLogSpike(e.target.checked)} />
             </Stack>
 
-            <FormControl sx={{ pt: 1 }}>
-              <FormLabel>Per-Incident Investigation Cooldown (Minutes)</FormLabel>
+            <Stack direction={{ xs: "column", sm: "row" }} spacing={2} sx={{ pt: 1 }}>
+              <FormControl>
+                <FormLabel>Minimum Occurrences Before Trigger</FormLabel>
+                <Input
+                  type="number"
+                  value={minOccurrences}
+                  slotProps={{ input: { min: 1, max: 50 } }}
+                  onChange={(e) => setMinOccurrences(Math.max(1, Number(e.target.value) || 1))}
+                  sx={{ maxWidth: 220 }}
+                />
+              </FormControl>
+              <FormControl>
+                <FormLabel>Per-Incident Investigation Cooldown (Minutes)</FormLabel>
+                <Input
+                  type="number"
+                  value={cooldown}
+                  onChange={(e) => setCooldown(Number(e.target.value) || 0)}
+                  sx={{ maxWidth: 220 }}
+                />
+              </FormControl>
+            </Stack>
+          </Stack>
+        </Box>
+
+        <Divider />
+
+        {/* External MCP Servers */}
+        <Box>
+          <Typography level="title-sm" sx={{ fontWeight: 600, mb: 0.5 }}>
+            External MCP Tool Servers
+          </Typography>
+          <Typography level="body-xs" textColor="text.secondary" sx={{ mb: 1.5 }}>
+            Connect external Model Context Protocol servers (GitHub, Kubernetes, PagerDuty, Grafana) so autonomous investigations can invoke custom read/write tools.
+          </Typography>
+
+          <Stack spacing={1.25}>
+            {externalMcpServers.map((srv, idx) => (
+              <Card key={`${srv.name}-${idx}`} variant="outlined" sx={{ p: 1.5 }}>
+                <Stack direction="row" justifyContent="space-between" alignItems="center" spacing={1.5}>
+                  <Box sx={{ minWidth: 0 }}>
+                    <Typography level="title-sm">{srv.name}</Typography>
+                    <Typography level="body-xs" sx={{ fontFamily: "monospace" }} textColor="text.tertiary" noWrap>
+                      {srv.url}
+                    </Typography>
+                  </Box>
+                  <Stack direction="row" spacing={1} alignItems="center">
+                    <Switch
+                      size="sm"
+                      checked={srv.enabled !== false}
+                      onChange={(e) =>
+                        setExternalMcpServers((prev) =>
+                          prev.map((item, i) =>
+                            i === idx ? { ...item, enabled: e.target.checked } : item
+                          )
+                        )
+                      }
+                    />
+                    <Button
+                      size="sm"
+                      variant="plain"
+                      color="danger"
+                      onClick={() =>
+                        setExternalMcpServers((prev) => prev.filter((_, i) => i !== idx))
+                      }
+                      startDecorator={<IoTrashOutline />}
+                    >
+                      Remove
+                    </Button>
+                  </Stack>
+                </Stack>
+              </Card>
+            ))}
+
+            <Stack direction={{ xs: "column", md: "row" }} spacing={1}>
               <Input
-                type="number"
-                value={cooldown}
-                onChange={(e) => setCooldown(Number(e.target.value) || 0)}
-                sx={{ maxWidth: 200 }}
+                size="sm"
+                placeholder="Server name (e.g. github-mcp)"
+                value={mcpName}
+                onChange={(e) => setMcpName(e.target.value)}
+                sx={{ flex: 1 }}
               />
-            </FormControl>
+              <Input
+                size="sm"
+                placeholder="https://mcp.company.internal/mcp"
+                value={mcpUrl}
+                onChange={(e) => setMcpUrl(e.target.value)}
+                sx={{ flex: 1.5 }}
+              />
+              <Input
+                size="sm"
+                type="password"
+                placeholder="Bearer token / Auth header (optional)"
+                value={mcpAuthHeader}
+                onChange={(e) => setMcpAuthHeader(e.target.value)}
+                sx={{ flex: 1 }}
+              />
+              <Button
+                size="sm"
+                variant="outlined"
+                color="neutral"
+                startDecorator={<IoAddOutline />}
+                onClick={handleAddMcpServer}
+              >
+                Add MCP
+              </Button>
+            </Stack>
+          </Stack>
+        </Box>
+
+        <Divider />
+
+        {/* Remediation Playbooks */}
+        <Box>
+          <Typography level="title-sm" sx={{ fontWeight: 600, mb: 0.5 }}>
+            Remediation Playbooks &amp; Self-Healing Webhooks
+          </Typography>
+          <Typography level="body-xs" textColor="text.secondary" sx={{ mb: 1.5 }}>
+            Register pre-approved webhook runbooks (e.g. rollout restart, cache flush, autoscaler bump) that the agent can propose or execute when diagnostic patterns match.
+          </Typography>
+
+          <Stack spacing={1.25}>
+            {remediationPlaybooks.map((pb) => (
+              <Card key={pb.id} variant="outlined" sx={{ p: 1.5 }}>
+                <Stack direction="row" justifyContent="space-between" alignItems="center" spacing={1.5}>
+                  <Box sx={{ minWidth: 0 }}>
+                    <Stack direction="row" spacing={1} alignItems="center">
+                      <Typography level="title-sm">{pb.name}</Typography>
+                      <Chip size="sm" variant="soft" color={pb.requiresApproval ? "warning" : "success"}>
+                        {pb.requiresApproval ? "Requires Approval" : "Auto-Execute"}
+                      </Chip>
+                    </Stack>
+                    <Typography level="body-xs" sx={{ fontFamily: "monospace" }} textColor="text.tertiary" noWrap>
+                      Pattern: {pb.triggerPattern} → {pb.method} {pb.targetUrl}
+                    </Typography>
+                  </Box>
+                  <Button
+                    size="sm"
+                    variant="plain"
+                    color="danger"
+                    onClick={() =>
+                      setRemediationPlaybooks((prev) => prev.filter((item) => item.id !== pb.id))
+                    }
+                    startDecorator={<IoTrashOutline />}
+                  >
+                    Remove
+                  </Button>
+                </Stack>
+              </Card>
+            ))}
+
+            <Stack direction={{ xs: "column", md: "row" }} spacing={1} alignItems={{ xs: "stretch", md: "center" }}>
+              <Input
+                size="sm"
+                placeholder="Playbook name (e.g. Restart Checkout)"
+                value={pbName}
+                onChange={(e) => setPbName(e.target.value)}
+                sx={{ flex: 1 }}
+              />
+              <Input
+                size="sm"
+                placeholder="Trigger pattern (e.g. pool exhausted)"
+                value={pbPattern}
+                onChange={(e) => setPbPattern(e.target.value)}
+                sx={{ flex: 1 }}
+              />
+              <Select
+                size="sm"
+                value={pbMethod}
+                onChange={(_, val) => val && setPbMethod(val)}
+                sx={{ width: 95 }}
+              >
+                <Option value="POST">POST</Option>
+                <Option value="PUT">PUT</Option>
+              </Select>
+              <Input
+                size="sm"
+                placeholder="https://ops.company.internal/hooks/restart"
+                value={pbUrl}
+                onChange={(e) => setPbUrl(e.target.value)}
+                sx={{ flex: 1.4 }}
+              />
+              <Stack direction="row" spacing={0.75} alignItems="center">
+                <Switch
+                  size="sm"
+                  checked={pbRequiresApproval}
+                  onChange={(e) => setPbRequiresApproval(e.target.checked)}
+                />
+                <Typography level="body-xs" sx={{ whiteSpace: "nowrap" }}>
+                  Approve first
+                </Typography>
+              </Stack>
+              <Button
+                size="sm"
+                variant="outlined"
+                color="neutral"
+                startDecorator={<IoAddOutline />}
+                onClick={handleAddPlaybook}
+              >
+                Add Playbook
+              </Button>
+            </Stack>
           </Stack>
         </Box>
 

@@ -49,6 +49,7 @@ import {
   IoSparklesOutline,
   IoTerminalOutline,
   IoTimeOutline,
+  IoTrashOutline,
 } from "react-icons/io5";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { PantomathQueryResponse } from "../../../api/endpoints/suite";
@@ -56,9 +57,12 @@ import Container from "../../../components/Container/Container";
 import {
   useAddPantomathProductRepos,
   useCreatePantomathProduct,
+  useDeletePantomathProduct,
+  useDeletePantomathProductRepo,
   usePantomathProductRepos,
   useQueryPantomath,
   useSetActivePantomathProduct,
+  useSyncPantomathProduct,
   useTeamUsage,
 } from "../../../hooks/suite.query";
 
@@ -107,6 +111,23 @@ const isAgentContextSubdomain = () =>
   (window.location.hostname.startsWith("agent-context") ||
     window.location.hostname.startsWith("pantomath"));
 
+const copyToClipboard = (text: string, label: string) => {
+  navigator.clipboard.writeText(text);
+  enqueueSnackbar(`${label} copied to clipboard`, { variant: "success" });
+};
+
+const extractApiError = (err: unknown, fallback: string): string => {
+  if (err && typeof err === "object" && "response" in err) {
+    const resp = (
+      err as { response?: { data?: { error?: string; message?: string } } }
+    ).response;
+    if (resp?.data?.error) return resp.data.error;
+    if (resp?.data?.message) return resp.data.message;
+  }
+  if (err instanceof Error && err.message) return err.message;
+  return fallback;
+};
+
 const PantomathPage: FunctionComponent = () => {
   const location = useLocation();
   const navigate = useNavigate();
@@ -135,6 +156,9 @@ const PantomathPage: FunctionComponent = () => {
   const setActiveProductMutation = useSetActivePantomathProduct();
   const createProductMutation = useCreatePantomathProduct();
   const addReposMutation = useAddPantomathProductRepos();
+  const deleteProductMutation = useDeletePantomathProduct();
+  const syncProductMutation = useSyncPantomathProduct();
+  const deleteRepoMutation = useDeletePantomathProductRepo();
 
   const pantomathUsage = usage?.products?.pantomath;
   const pantomathProducts = useMemo(
@@ -157,8 +181,12 @@ const PantomathPage: FunctionComponent = () => {
   const [addProductOpen, setAddProductOpen] = useState<boolean>(false);
   const [newProductName, setNewProductName] = useState<string>("");
   const [newProductReposText, setNewProductReposText] = useState<string>("");
+  const [newProductBranch, setNewProductBranch] = useState<string>("");
+  const [newProductExcludes, setNewProductExcludes] = useState<string>("");
+  const [newProductToken, setNewProductToken] = useState<string>("");
   const [newProductError, setNewProductError] = useState<string | null>(null);
   const [inlineRepoInput, setInlineRepoInput] = useState<string>("");
+  const [productToDelete, setProductToDelete] = useState<string | null>(null);
 
   const normalizedNewProductSlug = useMemo(
     () =>
@@ -240,11 +268,6 @@ const PantomathPage: FunctionComponent = () => {
     }
   };
 
-  const copyToClipboard = (text: string, label: string) => {
-    navigator.clipboard.writeText(text);
-    enqueueSnackbar(`${label} copied to clipboard`, { variant: "success" });
-  };
-
   const handleSetActiveProduct = (product: string) => {
     setActiveProductMutation.mutate(product, {
       onSuccess: () =>
@@ -261,19 +284,11 @@ const PantomathPage: FunctionComponent = () => {
   const openAddProductModal = () => {
     setNewProductName("");
     setNewProductReposText("");
+    setNewProductBranch("");
+    setNewProductExcludes("");
+    setNewProductToken("");
     setNewProductError(null);
     setAddProductOpen(true);
-  };
-
-  const extractApiError = (err: unknown, fallback: string): string => {
-    if (err && typeof err === "object" && "response" in err) {
-      const resp = (err as { response?: { data?: { error?: string; message?: string } } })
-        .response;
-      if (resp?.data?.error) return resp.data.error;
-      if (resp?.data?.message) return resp.data.message;
-    }
-    if (err instanceof Error && err.message) return err.message;
-    return fallback;
   };
 
   const handleCreateProduct = () => {
@@ -286,10 +301,20 @@ const PantomathPage: FunctionComponent = () => {
       .split(/[\n,]+/)
       .map((r) => r.trim())
       .filter(Boolean);
+    const excludePatterns = newProductExcludes
+      .split(/[\n,]+/)
+      .map((p) => p.trim())
+      .filter(Boolean);
 
     setNewProductError(null);
     createProductMutation.mutate(
-      { product: slug, repos },
+      {
+        product: slug,
+        repos,
+        ...(newProductBranch.trim() ? { branch: newProductBranch.trim() } : {}),
+        ...(excludePatterns.length > 0 ? { excludePatterns } : {}),
+        ...(newProductToken.trim() ? { githubToken: newProductToken.trim() } : {}),
+      },
       {
         onSuccess: (res) => {
           setAddProductOpen(false);
@@ -339,6 +364,67 @@ const PantomathPage: FunctionComponent = () => {
         },
         onError: (err: unknown) => {
           enqueueSnackbar(extractApiError(err, "Failed to queue repository for indexing."), {
+            variant: "error",
+          });
+        },
+      },
+    );
+  };
+
+  const handleSyncProduct = (product: string) => {
+    syncProductMutation.mutate(
+      { product },
+      {
+        onSuccess: (res) => {
+          const count = res.queuedRepos?.length ?? 0;
+          enqueueSnackbar(
+            count > 0
+              ? `Queued ${count} ${count === 1 ? "repository" : "repositories"} in "${product}" for re-indexing.`
+              : `Triggered sync check for "${product}".`,
+            { variant: "success" },
+          );
+        },
+        onError: (err: unknown) => {
+          enqueueSnackbar(extractApiError(err, `Failed to re-index "${product}".`), {
+            variant: "error",
+          });
+        },
+      },
+    );
+  };
+
+  const handleConfirmDeleteProduct = () => {
+    if (!productToDelete) return;
+    const target = productToDelete;
+    deleteProductMutation.mutate(target, {
+      onSuccess: () => {
+        if (inspectedProduct === target) {
+          setInspectedProduct(null);
+        }
+        setProductToDelete(null);
+        enqueueSnackbar(`Deleted Agent Context product "${target}".`, {
+          variant: "success",
+        });
+      },
+      onError: (err: unknown) => {
+        enqueueSnackbar(extractApiError(err, `Failed to delete "${target}".`), {
+          variant: "error",
+        });
+      },
+    });
+  };
+
+  const handleRemoveRepo = (product: string, repo: string) => {
+    deleteRepoMutation.mutate(
+      { product, repo },
+      {
+        onSuccess: () => {
+          enqueueSnackbar(`Removed "${repo}" from "${product}".`, {
+            variant: "success",
+          });
+        },
+        onError: (err: unknown) => {
+          enqueueSnackbar(extractApiError(err, `Failed to remove "${repo}".`), {
             variant: "error",
           });
         },
@@ -1087,6 +1173,21 @@ const PantomathPage: FunctionComponent = () => {
                                 >
                                   Query
                                 </Button>
+                                {!isScheduledDelete && (
+                                  <Button
+                                    size="sm"
+                                    variant="outlined"
+                                    color="neutral"
+                                    startDecorator={<IoRefreshOutline />}
+                                    loading={
+                                      syncProductMutation.isPending &&
+                                      syncProductMutation.variables?.product === item.product
+                                    }
+                                    onClick={() => handleSyncProduct(item.product)}
+                                  >
+                                    Re-index
+                                  </Button>
+                                )}
                                 {isScheduledDelete && (
                                   <Button
                                     size="sm"
@@ -1098,6 +1199,15 @@ const PantomathPage: FunctionComponent = () => {
                                     Set Active
                                   </Button>
                                 )}
+                                <IconButton
+                                  size="sm"
+                                  variant="plain"
+                                  color="danger"
+                                  aria-label={`Delete product ${item.product}`}
+                                  onClick={() => setProductToDelete(item.product)}
+                                >
+                                  <IoTrashOutline />
+                                </IconButton>
                               </Stack>
                             </td>
                           </tr>
@@ -1128,16 +1238,49 @@ const PantomathPage: FunctionComponent = () => {
                           {productRepos.count} repos ({productRepos.source})
                         </Chip>
                       )}
+                      {productRepos?.branch && (
+                        <Chip size="sm" variant="soft" color="primary">
+                          Branch: {productRepos.branch}
+                        </Chip>
+                      )}
+                      {productRepos?.hasGithubToken && (
+                        <Chip size="sm" variant="soft" color="success">
+                          Private PAT configured
+                        </Chip>
+                      )}
+                      {productRepos?.lastSyncedAt && (
+                        <Chip size="sm" variant="outlined" color="neutral">
+                          Synced {new Date(productRepos.lastSyncedAt).toLocaleString()}
+                        </Chip>
+                      )}
                     </Stack>
-                    <IconButton
-                      size="sm"
-                      variant="outlined"
-                      onClick={() => refetchRepos()}
-                      aria-label="Refresh repositories"
-                    >
-                      <IoRefreshOutline />
-                    </IconButton>
+                    <Stack direction="row" spacing={1} alignItems="center">
+                      <Button
+                        size="sm"
+                        variant="outlined"
+                        color="neutral"
+                        startDecorator={<IoRefreshOutline />}
+                        loading={syncProductMutation.isPending}
+                        onClick={() => handleSyncProduct(inspectedProduct)}
+                      >
+                        Re-index All
+                      </Button>
+                      <IconButton
+                        size="sm"
+                        variant="outlined"
+                        onClick={() => refetchRepos()}
+                        aria-label="Refresh repositories"
+                      >
+                        <IoRefreshOutline />
+                      </IconButton>
+                    </Stack>
                   </Stack>
+
+                  {productRepos?.lastError && (
+                    <Alert color="warning" variant="soft" sx={{ mb: 1.5 }}>
+                      Last sync warning: {productRepos.lastError}
+                    </Alert>
+                  )}
 
                   {reposLoading ? (
                     <Stack direction="row" spacing={1.5} alignItems="center" sx={{ py: 2 }}>
@@ -1159,18 +1302,31 @@ const PantomathPage: FunctionComponent = () => {
                               bgcolor: "background.level1",
                               display: "flex",
                               alignItems: "center",
+                              justifyContent: "space-between",
                               gap: 1,
                             }}
                           >
-                            <IoGitBranchOutline color="#2dd4bf" />
-                            <Typography
-                              level="body-xs"
-                              sx={{ fontFamily: "monospace" }}
-                              noWrap
-                              title={repo}
+                            <Stack direction="row" spacing={1} alignItems="center" sx={{ minWidth: 0 }}>
+                              <IoGitBranchOutline color="#2dd4bf" />
+                              <Typography
+                                level="body-xs"
+                                sx={{ fontFamily: "monospace" }}
+                                noWrap
+                                title={repo}
+                              >
+                                {repo}
+                              </Typography>
+                            </Stack>
+                            <IconButton
+                              size="sm"
+                              variant="plain"
+                              color="danger"
+                              aria-label={`Remove ${repo}`}
+                              disabled={deleteRepoMutation.isPending}
+                              onClick={() => handleRemoveRepo(inspectedProduct, repo)}
                             >
-                              {repo}
-                            </Typography>
+                              <IoTrashOutline size={15} />
+                            </IconButton>
                           </Box>
                         </Grid>
                       ))}
@@ -1381,6 +1537,7 @@ const PantomathPage: FunctionComponent = () => {
                   placeholder="e.g. Payments Platform or checkout_api"
                   value={newProductName}
                   onChange={(e) => setNewProductName(e.target.value)}
+                  // oxlint-disable-next-line jsx-a11y/no-autofocus -- first field of modal dialog opened by user
                   autoFocus
                 />
                 <FormHelperText>
@@ -1404,6 +1561,42 @@ const PantomathPage: FunctionComponent = () => {
                   Accepts full Git URLs (<code>https://github.com/org/repo</code>),{" "}
                   <code>owner/repo</code>, or a repo name within your configured GitHub
                   organization.
+                </FormHelperText>
+              </FormControl>
+
+              <Grid container spacing={1.5}>
+                <Grid xs={12} sm={6}>
+                  <FormControl>
+                    <FormLabel>Default Git Branch (optional)</FormLabel>
+                    <Input
+                      placeholder="e.g. main or develop"
+                      value={newProductBranch}
+                      onChange={(e) => setNewProductBranch(e.target.value)}
+                    />
+                  </FormControl>
+                </Grid>
+                <Grid xs={12} sm={6}>
+                  <FormControl>
+                    <FormLabel>Exclude Globs (optional)</FormLabel>
+                    <Input
+                      placeholder="e.g. **/*.snap, generated/**"
+                      value={newProductExcludes}
+                      onChange={(e) => setNewProductExcludes(e.target.value)}
+                    />
+                  </FormControl>
+                </Grid>
+              </Grid>
+
+              <FormControl>
+                <FormLabel>Private Repository Git Token / PAT (optional)</FormLabel>
+                <Input
+                  type="password"
+                  placeholder="ghp_… or github_pat_…"
+                  value={newProductToken}
+                  onChange={(e) => setNewProductToken(e.target.value)}
+                />
+                <FormHelperText>
+                  Stored server-side and scoped strictly to this product&apos;s clones; never returned in API responses.
                 </FormHelperText>
               </FormControl>
 
@@ -1432,6 +1625,38 @@ const PantomathPage: FunctionComponent = () => {
               color="neutral"
               onClick={() => setAddProductOpen(false)}
               disabled={createProductMutation.isPending}
+            >
+              Cancel
+            </Button>
+          </DialogActions>
+        </ModalDialog>
+      </Modal>
+
+      {/* Delete Product Confirmation Modal */}
+      <Modal open={Boolean(productToDelete)} onClose={() => setProductToDelete(null)}>
+        <ModalDialog sx={{ maxWidth: 460, width: "100%" }}>
+          <ModalClose />
+          <DialogTitle>Delete Agent Context product?</DialogTitle>
+          <DialogContent>
+            <Typography level="body-sm" textColor="text.secondary">
+              Permanently drop the Milvus vector &amp; knowledge graph collections for{" "}
+              <code>{productToDelete}</code>? Indexed chunks and graph edges for this
+              product will be removed immediately.
+            </Typography>
+          </DialogContent>
+          <DialogActions>
+            <Button
+              color="danger"
+              loading={deleteProductMutation.isPending}
+              onClick={handleConfirmDeleteProduct}
+            >
+              Delete Product
+            </Button>
+            <Button
+              variant="plain"
+              color="neutral"
+              disabled={deleteProductMutation.isPending}
+              onClick={() => setProductToDelete(null)}
             >
               Cancel
             </Button>

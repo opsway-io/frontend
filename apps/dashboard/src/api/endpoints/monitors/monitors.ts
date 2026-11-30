@@ -34,8 +34,18 @@ export interface MonitorWithStats extends Monitor {
   stats: MonitorStats;
 }
 
-interface MonitorSettings {
+export interface MonitorSettings {
   frequencySeconds: number;
+  timeoutSeconds?: number;
+  retryCount?: number;
+  failureThreshold?: number;
+  recoveryThreshold?: number;
+  consensusLocations?: number;
+  anomalyDetectionEnabled?: boolean;
+  anomalySensitivity?: "LOW" | "MEDIUM" | "HIGH";
+  logSearchServices?: string[];
+  logSearchQueryFilter?: string;
+  investigationPolicy?: "AUTO" | "MANUAL" | "DISABLED";
   tls: {
     enabled: boolean;
     verifyHostname: boolean;

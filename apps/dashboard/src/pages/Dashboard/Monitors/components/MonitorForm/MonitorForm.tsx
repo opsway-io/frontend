@@ -5,6 +5,7 @@ import { useSearchParams } from "react-router-dom";
 import { MonitorFormData } from "../../models/monitorFormData";
 import { methodsWithoutTLS } from "../../models/requestOptions";
 import AuthSettings from "./AuthSettings";
+import AdvancedSettings from "./AdvancedSettings";
 import FrequencyAndLocationSettings from "./FrequencyAndLocationSettings";
 import MonitorFormHeader from "./MonitorFormHeader";
 import StepsSettings from "./StepsSettings";
@@ -32,6 +33,11 @@ const tabs: MonitorFormTab[] = [
     value: "tlsVerification",
     label: "SSL/TLS",
     content: <TLSVerificationSettings />,
+  },
+  {
+    value: "advanced",
+    label: "Advanced & AI",
+    content: <AdvancedSettings />,
   },
 ];
 

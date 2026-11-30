@@ -114,6 +114,19 @@ vi.mock("../../../../hooks/suite.query", () => ({
   useUpdateEntitlement: () => ({ mutate: vi.fn(), isPending: false }),
   useUpdateOverageSettings: () => ({ mutate: vi.fn(), isPending: false }),
   useSetActivePantomathProduct: () => ({ mutate: vi.fn(), isPending: false }),
+  useLogSettings: () => ({
+    data: {
+      tier: "PRO",
+      retentionDays: 14,
+      maxRetentionDays: 30,
+      coldRetentionDays: 30,
+      redactPii: true,
+      redactCustomPatterns: [],
+      dropDebug: false,
+      dropHealthchecks: false,
+    },
+  }),
+  useUpdateLogSettings: () => ({ mutate: vi.fn(), isPending: false }),
 }));
 
 vi.mock("../../../../hooks/team.query", () => ({
@@ -178,6 +191,7 @@ describe("BillingTab subdomain scoping", () => {
     expect(screen.getByText("Active Monitors")).toBeTruthy();
     expect(screen.getByText(/All Product Billings in Hub/i)).toBeTruthy();
     expect(screen.queryByText("Monthly Log Ingestion")).toBeNull();
+    expect(screen.queryByText("Log Search Custom Retention Window")).toBeNull();
     expect(screen.queryByText("Log Search Pro")).toBeNull();
     expect(screen.queryByText("Indexed Repositories")).toBeNull();
     expect(screen.queryByText("Managed AI Runs")).toBeNull();
@@ -211,6 +225,7 @@ describe("BillingTab subdomain scoping", () => {
     expect(screen.getByText(/Opsway Suite Subscription/i)).toBeTruthy();
     expect(screen.getByText("Active Monitors")).toBeTruthy();
     expect(screen.getByText("Monthly Log Ingestion")).toBeTruthy();
+    expect(screen.getByText("Log Search Custom Retention Window")).toBeTruthy();
     expect(screen.getByText("Indexed Repositories")).toBeTruthy();
     expect(screen.getByText("Managed AI Runs")).toBeTruthy();
   });

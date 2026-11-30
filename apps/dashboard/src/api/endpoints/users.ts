@@ -43,6 +43,10 @@ export async function updateUser(
   return response?.data;
 }
 
+export async function deleteUser(userId: number | string): Promise<void> {
+  await client.delete(`/v1/users/${userId}`);
+}
+
 export async function updatePassword(
   userId: number | string,
   oldPassword: string,

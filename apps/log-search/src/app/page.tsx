@@ -51,11 +51,19 @@ import {
 } from "recharts";
 import { OpswayTopBar } from "@opsway/shell";
 import { opswayTheme } from "../components/theme";
-import { Sidebar } from "../components/Sidebar";
+import { LogSearchViewMode, Sidebar } from "../components/Sidebar";
 import { LogSearchGuide } from "../components/LogSearchGuide";
 import { BillingPanel } from "../components/BillingPanel";
 import { SettingsPanel, SettingsTabId } from "../components/SettingsPanel";
 import { TeamPanel } from "../components/TeamPanel";
+import { RetentionPoliciesPanel } from "../components/RetentionPoliciesPanel";
+import { McpIngestionPanel } from "../components/McpIngestionPanel";
+import {
+  OPSWAY_API_URL,
+  OpswaySessionResult,
+  resolveOpswaySession,
+  setSelectedOpswayTeamId,
+} from "../lib/opswayApi";
 
 interface LogEvent {
   id?: string;
@@ -123,12 +131,14 @@ export default function Home() {
   const [histogramData, setHistogramData] = useState<HistogramPoint[]>([]);
   const [totalMatches, setTotalMatches] = useState<number | null>(null);
   const [isSearching, setIsSearching] = useState(false);
-  const [viewMode, setViewMode] = useState<
-    "logs" | "dashboard" | "guide" | "billing" | "team" | "settings"
-  >(() => {
+  const [opswaySession, setOpswaySession] =
+    useState<OpswaySessionResult | null>(null);
+  const [viewMode, setViewMode] = useState<LogSearchViewMode>(() => {
     if (typeof window === "undefined") return "logs";
     const v = new URLSearchParams(window.location.search).get("view");
     if (
+      v === "policies" ||
+      v === "mcp" ||
       v === "guide" ||
       v === "billing" ||
       v === "team" ||
@@ -176,6 +186,8 @@ export default function Home() {
       const params = new URLSearchParams(window.location.search);
       const v = params.get("view");
       if (
+        v === "policies" ||
+        v === "mcp" ||
         v === "guide" ||
         v === "billing" ||
         v === "team" ||
@@ -368,6 +380,9 @@ export default function Home() {
       else if (effRange === "1h") startTs = endTs - 60 * 60 * 1000;
       else if (effRange === "24h") startTs = endTs - 24 * 60 * 60 * 1000;
       else if (effRange === "7d") startTs = endTs - 7 * 24 * 60 * 60 * 1000;
+      else if (effRange === "30d") startTs = endTs - 30 * 24 * 60 * 60 * 1000;
+      else if (effRange === "90d") startTs = endTs - 90 * 24 * 60 * 60 * 1000;
+      else if (effRange === "365d") startTs = endTs - 365 * 24 * 60 * 60 * 1000;
       else if (effRange === "all") {
         startTs = undefined;
         finalEndTs = undefined;
@@ -595,22 +610,55 @@ export default function Home() {
     }
     fetchSavedQueries();
     fetchServices();
+    resolveOpswaySession()
+      .then((sess) => {
+        if (sess.authenticated) setOpswaySession(sess);
+      })
+      .catch(() => {});
     return () => {
       stopLiveTailing();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  const handleSelectTeam = (nextTeamId: number | string) => {
+    setSelectedOpswayTeamId(nextTeamId);
+    resolveOpswaySession()
+      .then((sess) => {
+        if (sess.authenticated) setOpswaySession(sess);
+      })
+      .catch(() => {});
+  };
+
   const handleLogin = () => {
+    if (typeof window !== "undefined") {
+      window.location.assign("https://my.opsway.eu/login");
+      return;
+    }
     auth0.loginWithRedirect();
   };
 
-  const handleLogout = () => {
-    auth0.logout({
-      logoutParams: {
-        returnTo: typeof window !== "undefined" ? window.location.origin : "",
-      },
-    });
+  const handleLogout = async () => {
+    try {
+      await fetch(`${OPSWAY_API_URL}/v1/auth/logout`, {
+        method: "POST",
+        credentials: "include",
+      });
+    } catch {
+      // Ignore logout network errors
+    }
+    if (auth0.isAuthenticated) {
+      auth0.logout({
+        logoutParams: {
+          returnTo: typeof window !== "undefined" ? window.location.origin : "",
+        },
+      });
+      return;
+    }
+    setOpswaySession(null);
+    if (typeof window !== "undefined") {
+      window.location.assign("https://my.opsway.eu/login");
+    }
   };
 
   const navProps = {
@@ -623,6 +671,14 @@ export default function Home() {
     onSelectHistogram: () => {
       stopLiveTailing();
       setViewMode("dashboard");
+    },
+    onSelectPolicies: () => {
+      stopLiveTailing();
+      setViewMode("policies");
+    },
+    onSelectMcp: () => {
+      stopLiveTailing();
+      setViewMode("mcp");
     },
     onSelectGuide: () => {
       stopLiveTailing();
@@ -644,6 +700,20 @@ export default function Home() {
     onToggleLive: toggleLiveTailing,
   };
 
+  const effectiveAuthenticated =
+    Boolean(opswaySession?.authenticated) || auth0.isAuthenticated;
+  const effectiveUserName = opswaySession?.userName || auth0.user?.name;
+  const effectiveSubtitle =
+    opswaySession?.team?.displayName ||
+    opswaySession?.team?.name ||
+    opswaySession?.userEmail ||
+    auth0.user?.email;
+  const effectiveAvatar = opswaySession?.avatarUrl || auth0.user?.picture;
+  const teamOptions = (opswaySession?.teams || []).map((t) => ({
+    id: t.id,
+    name: t.displayName || t.name,
+  }));
+
   return (
     <ThemeProvider theme={opswayTheme}>
       <CssBaseline />
@@ -661,10 +731,13 @@ export default function Home() {
               setViewMode("logs");
             }
           }}
-          userName={auth0.user?.name}
-          userSubtitle={auth0.user?.email}
-          avatarUrl={auth0.user?.picture}
-          isAuthenticated={auth0.isAuthenticated}
+          userName={effectiveUserName}
+          userSubtitle={effectiveSubtitle}
+          avatarUrl={effectiveAvatar}
+          isAuthenticated={effectiveAuthenticated}
+          teams={teamOptions.length > 0 ? teamOptions : undefined}
+          currentTeamId={opswaySession?.teamId ?? null}
+          onSelectTeam={handleSelectTeam}
           onLogin={handleLogin}
           onLogout={handleLogout}
           onOpenMobileMenu={() => setMobileMenuOpen(true)}
@@ -707,7 +780,28 @@ export default function Home() {
           <main className="flex-1 min-w-0 h-full overflow-auto">
           <div className="w-full max-w-[1600px] mx-auto px-4 py-4 md:px-6 md:pt-8 md:pb-12 flex flex-col gap-4">
             {viewMode === "billing" ? (
-              <BillingPanel />
+              <BillingPanel
+                onOpenPolicies={() => {
+                  stopLiveTailing();
+                  setViewMode("policies");
+                }}
+              />
+            ) : viewMode === "policies" ? (
+              <RetentionPoliciesPanel
+                getAccessToken={getEffectiveToken}
+                onOpenBilling={() => {
+                  stopLiveTailing();
+                  setViewMode("billing");
+                }}
+              />
+            ) : viewMode === "mcp" ? (
+              <McpIngestionPanel
+                onOpenApiKeys={() => {
+                  stopLiveTailing();
+                  setSettingsTab("api-keys");
+                  setViewMode("settings");
+                }}
+              />
             ) : viewMode === "settings" ? (
               <SettingsPanel
                 activeTab={settingsTab}
@@ -895,7 +989,10 @@ export default function Home() {
                     <MenuItem value="1h">Last 1 hour</MenuItem>
                     <MenuItem value="24h">Last 24 hours</MenuItem>
                     <MenuItem value="7d">Last 7 days</MenuItem>
-                    <MenuItem value="all">All time</MenuItem>
+                    <MenuItem value="30d">Last 30 days</MenuItem>
+                    <MenuItem value="90d">Last 90 days</MenuItem>
+                    <MenuItem value="365d">Last 365 days</MenuItem>
+                    <MenuItem value="all">All retained</MenuItem>
                   </Select>
 
                   {/* Limit Selector */}

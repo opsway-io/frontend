@@ -1,4 +1,12 @@
-import { IconButton, Sheet, Table, Tooltip, Typography } from "@mui/joy";
+import {
+  Chip,
+  IconButton,
+  Sheet,
+  Stack,
+  Table,
+  Tooltip,
+  Typography,
+} from "@mui/joy";
 import { enqueueSnackbar } from "notistack";
 import { FunctionComponent, ReactNode } from "react";
 import { IoTrashOutline } from "react-icons/io5";
@@ -8,7 +16,7 @@ const MessageRow: FunctionComponent<{ children: ReactNode }> = ({
   children,
 }) => (
   <tr>
-    <td colSpan={3}>
+    <td colSpan={7}>
       <Typography
         level="body-sm"
         textColor="text.tertiary"
@@ -20,6 +28,13 @@ const MessageRow: FunctionComponent<{ children: ReactNode }> = ({
     </td>
   </tr>
 );
+
+const formatDate = (value?: string | null, fallback = "Never") => {
+  if (!value) return fallback;
+  const d = new Date(value);
+  if (Number.isNaN(d.getTime())) return fallback;
+  return d.toLocaleDateString();
+};
 
 const ApiKeysTable: FunctionComponent = () => {
   const { data, isPending: isLoading } = useApiKeys();
@@ -40,6 +55,7 @@ const ApiKeysTable: FunctionComponent = () => {
     <Sheet variant="outlined" sx={{ borderRadius: "md", overflow: "auto" }}>
       <Table
         sx={{
+          minWidth: 680,
           "--TableCell-paddingX": "12px",
           "& tbody tr:last-of-type td": { borderBottom: "none" },
         }}
@@ -47,6 +63,10 @@ const ApiKeysTable: FunctionComponent = () => {
         <thead>
           <tr>
             <th>Name</th>
+            <th>Prefix</th>
+            <th>Scopes</th>
+            <th>Last Used</th>
+            <th>Expires</th>
             <th>Created</th>
             <th style={{ width: 80, textAlign: "right" }}>Actions</th>
           </tr>
@@ -62,8 +82,39 @@ const ApiKeysTable: FunctionComponent = () => {
                 <Typography level="title-sm">{key.name}</Typography>
               </td>
               <td>
+                <Typography
+                  level="body-xs"
+                  sx={{ fontFamily: "monospace" }}
+                  textColor="text.secondary"
+                >
+                  {key.prefix || "opsway_…"}
+                </Typography>
+              </td>
+              <td>
+                <Stack direction="row" spacing={0.5} flexWrap="wrap" useFlexGap>
+                  {(key.scopes && key.scopes.length > 0
+                    ? key.scopes
+                    : ["all"]
+                  ).map((sc) => (
+                    <Chip key={sc} size="sm" variant="soft" color="neutral">
+                      {sc}
+                    </Chip>
+                  ))}
+                </Stack>
+              </td>
+              <td>
                 <Typography level="body-sm" textColor="text.secondary">
-                  {new Date(key.createdAt).toLocaleDateString()}
+                  {formatDate(key.lastUsedAt, "Never")}
+                </Typography>
+              </td>
+              <td>
+                <Typography level="body-sm" textColor="text.secondary">
+                  {formatDate(key.expiresAt, "Never")}
+                </Typography>
+              </td>
+              <td>
+                <Typography level="body-sm" textColor="text.secondary">
+                  {formatDate(key.createdAt, "—")}
                 </Typography>
               </td>
               <td style={{ textAlign: "right" }}>

@@ -80,6 +80,14 @@ function getProductQuotasAndStats(
           { label: "Active Heartbeats", value: usage.products.monitoring.activeHeartbeats },
           { label: "Incidents Opened", value: usage.products.monitoring.incidentsOpened },
           { label: "Notifications Sent", value: usage.products.monitoring.notificationsSent },
+          ...(usage.products.monitoring.retentionDays
+            ? [
+                {
+                  label: "Check Retention",
+                  value: `${usage.products.monitoring.retentionDays}d`,
+                },
+              ]
+            : []),
         ],
       };
     case "log_search":

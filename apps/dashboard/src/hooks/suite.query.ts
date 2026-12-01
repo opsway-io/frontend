@@ -26,7 +26,10 @@ import {
   CreatePantomathProductPayload,
   PantomathQueryPayload,
   getLogSettings,
+  getRetentionSettings,
   updateLogSettings,
+  updateRetentionSettings,
+  type UpdateRetentionSettingsPayload,
   LogSettings,
   updateOverageSettings,
   UsageRange,
@@ -228,6 +231,31 @@ export function useUpdateLogSettings() {
     mutationFn: (payload: Partial<LogSettings>) =>
       updateLogSettings(currentTeamId || 1, payload),
     onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["logSettings", currentTeamId] });
+      queryClient.invalidateQueries({ queryKey: ["retentionSettings", currentTeamId] });
+      queryClient.invalidateQueries({ queryKey: ["teamUsage", currentTeamId] });
+    },
+  });
+}
+
+export function useRetentionSettings() {
+  const currentTeamId = useAuthenticationStore((s) => s.currentTeamId);
+  return useQuery({
+    queryKey: ["retentionSettings", currentTeamId],
+    queryFn: () => getRetentionSettings(currentTeamId || 1),
+    enabled: !!currentTeamId,
+  });
+}
+
+export function useUpdateRetentionSettings() {
+  const queryClient = useQueryClient();
+  const currentTeamId = useAuthenticationStore((s) => s.currentTeamId);
+
+  return useMutation({
+    mutationFn: (payload: UpdateRetentionSettingsPayload) =>
+      updateRetentionSettings(currentTeamId || 1, payload),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["retentionSettings", currentTeamId] });
       queryClient.invalidateQueries({ queryKey: ["logSettings", currentTeamId] });
       queryClient.invalidateQueries({ queryKey: ["teamUsage", currentTeamId] });
     },

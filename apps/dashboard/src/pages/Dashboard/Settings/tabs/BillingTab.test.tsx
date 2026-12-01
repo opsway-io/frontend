@@ -127,6 +127,31 @@ vi.mock("../../../../hooks/suite.query", () => ({
     },
   }),
   useUpdateLogSettings: () => ({ mutate: vi.fn(), isPending: false }),
+  useRetentionSettings: () => ({
+    data: {
+      monitoring: {
+        tier: "PRO",
+        retentionDays: 30,
+        defaultRetentionDays: 30,
+        maxRetentionDays: 30,
+      },
+      logSearch: {
+        tier: "PRO",
+        retentionDays: 14,
+        defaultRetentionDays: 30,
+        maxRetentionDays: 30,
+        coldRetentionDays: 30,
+        maxColdRetentionDays: 30,
+      },
+      managedAgent: {
+        tier: "PRO",
+        retentionDays: 90,
+        defaultRetentionDays: 90,
+        maxRetentionDays: 90,
+      },
+    },
+  }),
+  useUpdateRetentionSettings: () => ({ mutate: vi.fn(), isPending: false }),
 }));
 
 vi.mock("../../../../hooks/team.query", () => ({

@@ -375,6 +375,8 @@ export interface MonitoringUsage {
   notificationsSent: number;
   incidentsOpened: number;
   statusPageSubscribers: number;
+  retentionDays?: number;
+  maxRetentionDays?: number;
 }
 
 export interface LogSearchUsage {
@@ -414,6 +416,41 @@ export async function updateLogSettings(
   return res.data;
 }
 
+export interface ProductRetentionPolicy {
+  retentionDays: number;
+  defaultRetentionDays: number;
+  maxRetentionDays: number;
+  coldRetentionDays?: number;
+  maxColdRetentionDays?: number;
+  tier: "FREE" | "PRO" | "ENTERPRISE";
+}
+
+export interface TeamRetentionSettings {
+  monitoring: ProductRetentionPolicy;
+  logSearch: ProductRetentionPolicy;
+  managedAgent: ProductRetentionPolicy;
+}
+
+export interface UpdateRetentionSettingsPayload {
+  monitoringRetentionDays?: number;
+  logRetentionDays?: number;
+  logColdRetentionDays?: number;
+  agentRetentionDays?: number;
+}
+
+export async function getRetentionSettings(teamId: number): Promise<TeamRetentionSettings> {
+  const res = await client.get(`/v1/teams/${teamId}/retention-settings`);
+  return res.data;
+}
+
+export async function updateRetentionSettings(
+  teamId: number,
+  payload: UpdateRetentionSettingsPayload
+): Promise<TeamRetentionSettings> {
+  const res = await client.put(`/v1/teams/${teamId}/retention-settings`, payload);
+  return res.data;
+}
+
 export interface ManagedAgentUsage {
   tier: "FREE" | "PRO" | "ENTERPRISE";
   enabled: boolean;
@@ -426,6 +463,8 @@ export interface ManagedAgentUsage {
   remediationsSuggested: number;
   remediationsExecuted: number;
   activeTriggerRules: number;
+  retentionDays?: number;
+  maxRetentionDays?: number;
 }
 
 export interface PantomathUsage {

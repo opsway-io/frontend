@@ -42,10 +42,12 @@ import type {
 import Placeholder from "../../../../components/Placeholder/Placeholder";
 import {
   useLogSettings,
+  useRetentionSettings,
   useSetActivePantomathProduct,
   useTeamUsage,
   useUpdateLogSettings,
   useUpdateOverageSettings,
+  useUpdateRetentionSettings,
 } from "../../../../hooks/suite.query";
 import { usePlatformProducts } from "../../../../hooks/platform.query";
 import { getSubdomainMode } from "../../../../routes/subdomain";
@@ -242,12 +244,16 @@ const UsageTab: FunctionComponent<UsageTabProps> = ({ embedded = false }) => {
   const [draftAllowOverage, setDraftAllowOverage] = useState<boolean | null>(null);
   const [draftSpendCap, setDraftSpendCap] = useState<string | null>(null);
   const [draftLogRetention, setDraftLogRetention] = useState<number | null>(null);
+  const [draftMonRetention, setDraftMonRetention] = useState<number | null>(null);
+  const [draftAgentRetention, setDraftAgentRetention] = useState<number | null>(null);
 
   const { data: usage, isPending, isError } = useTeamUsage(range);
   const { data: platformProducts } = usePlatformProducts();
   const { data: logSettings } = useLogSettings();
+  const { data: retentionSettings } = useRetentionSettings();
   const updateOverage = useUpdateOverageSettings();
   const updateLogRetention = useUpdateLogSettings();
+  const updateRetention = useUpdateRetentionSettings();
   const setActivePantomath = useSetActivePantomathProduct();
 
   const isProductVisible = (
@@ -752,6 +758,166 @@ const UsageTab: FunctionComponent<UsageTabProps> = ({ embedded = false }) => {
         )}
       </Box>
       )}
+
+      {/* Monitoring Check Retention Policy (Hub & Monitoring Sub-Site) */}
+      {(!scopedProduct || scopedProduct === "monitoring") &&
+        isProductVisible("monitoring") &&
+        retentionSettings?.monitoring && (
+          <Card variant="outlined" sx={{ bgcolor: "background.surface" }}>
+            <Stack
+              direction={{ xs: "column", md: "row" }}
+              justifyContent="space-between"
+              alignItems={{ xs: "flex-start", md: "center" }}
+              spacing={2}
+            >
+              <Box>
+                <Stack direction="row" spacing={1} alignItems="center">
+                  <Typography level="title-sm">
+                    Monitoring Check Retention Window
+                  </Typography>
+                  <Chip size="sm" variant="soft" color="primary">
+                    Up to {retentionSettings.monitoring.maxRetentionDays}d on{" "}
+                    {retentionSettings.monitoring.tier}
+                  </Chip>
+                </Stack>
+                <Typography level="body-xs" textColor="text.tertiary" sx={{ mt: 0.25 }}>
+                  Probe check history older than this window is pruned automatically. Upgrade your plan to extend retention up to 365 days.
+                </Typography>
+              </Box>
+              <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap" useFlexGap>
+                <Input
+                  size="sm"
+                  type="number"
+                  aria-label="Monitoring retention days"
+                  slotProps={{
+                    input: { min: 1, max: retentionSettings.monitoring.maxRetentionDays },
+                  }}
+                  value={draftMonRetention ?? retentionSettings.monitoring.retentionDays}
+                  onChange={(e) =>
+                    setDraftMonRetention(
+                      Math.max(1, Number(e.target.value) || 1),
+                    )
+                  }
+                  endDecorator={<Typography level="body-xs">days</Typography>}
+                  sx={{ width: 120 }}
+                />
+                <Button
+                  size="sm"
+                  loading={updateRetention.isPending}
+                  disabled={
+                    draftMonRetention === null ||
+                    draftMonRetention === retentionSettings.monitoring.retentionDays
+                  }
+                  onClick={() => {
+                    if (draftMonRetention === null) return;
+                    updateRetention.mutate(
+                      { monitoringRetentionDays: draftMonRetention },
+                      {
+                        onSuccess: (updated) => {
+                          setDraftMonRetention(null);
+                          enqueueSnackbar(
+                            `Monitoring retention updated to ${updated.monitoring.retentionDays} days`,
+                            { variant: "success" },
+                          );
+                        },
+                        onError: (err) => {
+                          enqueueSnackbar(
+                            err instanceof Error
+                              ? err.message
+                              : "Failed to update monitoring retention",
+                            { variant: "error" },
+                          );
+                        },
+                      },
+                    );
+                  }}
+                >
+                  Save Retention
+                </Button>
+              </Stack>
+            </Stack>
+          </Card>
+        )}
+
+      {/* Autonomous Agents Investigation Retention Policy (Hub View) */}
+      {!scopedProduct &&
+        isProductVisible("managed_agent") &&
+        retentionSettings?.managedAgent && (
+          <Card variant="outlined" sx={{ bgcolor: "background.surface" }}>
+            <Stack
+              direction={{ xs: "column", md: "row" }}
+              justifyContent="space-between"
+              alignItems={{ xs: "flex-start", md: "center" }}
+              spacing={2}
+            >
+              <Box>
+                <Stack direction="row" spacing={1} alignItems="center">
+                  <Typography level="title-sm">
+                    Autonomous Agents History Retention Window
+                  </Typography>
+                  <Chip size="sm" variant="soft" color="primary">
+                    Up to {retentionSettings.managedAgent.maxRetentionDays}d on{" "}
+                    {retentionSettings.managedAgent.tier}
+                  </Chip>
+                </Stack>
+                <Typography level="body-xs" textColor="text.tertiary" sx={{ mt: 0.25 }}>
+                  Completed AI investigations and RCA reports older than this window are automatically purged.
+                </Typography>
+              </Box>
+              <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap" useFlexGap>
+                <Input
+                  size="sm"
+                  type="number"
+                  aria-label="Autonomous agent retention days"
+                  slotProps={{
+                    input: { min: 1, max: retentionSettings.managedAgent.maxRetentionDays },
+                  }}
+                  value={draftAgentRetention ?? retentionSettings.managedAgent.retentionDays}
+                  onChange={(e) =>
+                    setDraftAgentRetention(
+                      Math.max(1, Number(e.target.value) || 1),
+                    )
+                  }
+                  endDecorator={<Typography level="body-xs">days</Typography>}
+                  sx={{ width: 120 }}
+                />
+                <Button
+                  size="sm"
+                  loading={updateRetention.isPending}
+                  disabled={
+                    draftAgentRetention === null ||
+                    draftAgentRetention === retentionSettings.managedAgent.retentionDays
+                  }
+                  onClick={() => {
+                    if (draftAgentRetention === null) return;
+                    updateRetention.mutate(
+                      { agentRetentionDays: draftAgentRetention },
+                      {
+                        onSuccess: (updated) => {
+                          setDraftAgentRetention(null);
+                          enqueueSnackbar(
+                            `Autonomous Agents retention updated to ${updated.managedAgent.retentionDays} days`,
+                            { variant: "success" },
+                          );
+                        },
+                        onError: (err) => {
+                          enqueueSnackbar(
+                            err instanceof Error
+                              ? err.message
+                              : "Failed to update agent retention",
+                            { variant: "error" },
+                          );
+                        },
+                      },
+                    );
+                  }}
+                >
+                  Save Retention
+                </Button>
+              </Stack>
+            </Stack>
+          </Card>
+        )}
 
       {/* Log Search Custom Retention Quick-Configure (Hub / Cross-Suite View) */}
       {!scopedProduct && isProductVisible("log_search") && logSettings && (

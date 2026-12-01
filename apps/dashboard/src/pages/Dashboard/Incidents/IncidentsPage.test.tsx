@@ -58,6 +58,19 @@ vi.mock("../../../hooks/incidents.query", () => ({
     isPending: false,
     variables: undefined,
   }),
+  useIncidentAnalytics: () => ({
+    data: {
+      windowDays: 30,
+      totalIncidents: 3,
+      resolvedIncidents: 2,
+      acknowledgedIncidents: 1,
+      mttrSeconds: 1800,
+      mttaSeconds: 600,
+      mtbfSeconds: 864000,
+      incidentRatePerDay: 0.1,
+      doraRating: "ELITE",
+    },
+  }),
 }));
 
 vi.mock("../../../hooks/monitors.query", () => ({

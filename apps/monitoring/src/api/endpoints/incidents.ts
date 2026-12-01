@@ -238,3 +238,30 @@ export async function getIncidentOccurrences(
 
   return response?.data;
 }
+
+/*
+  DORA & Incident Analytics
+*/
+
+export interface GetIncidentAnalyticsResponse {
+  windowDays: number;
+  totalIncidents: number;
+  resolvedIncidents: number;
+  acknowledgedIncidents: number;
+  mttrSeconds: number;
+  mttaSeconds: number;
+  mtbfSeconds: number;
+  incidentRatePerDay: number;
+  doraRating: "ELITE" | "HIGH" | "MEDIUM" | "LOW";
+}
+
+export async function getIncidentAnalytics(
+  teamId: number,
+  days = 30,
+): Promise<GetIncidentAnalyticsResponse> {
+  const response = await client.get(
+    `/v1/teams/${teamId}/incidents/analytics`,
+    { params: { days } },
+  );
+  return response?.data;
+}

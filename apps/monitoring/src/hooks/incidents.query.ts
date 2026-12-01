@@ -193,3 +193,18 @@ export const useUpdateIncidentVisibility = () => {
     },
   });
 };
+
+export const useIncidentAnalytics = (days = 30) => {
+  const teamId = useAuthenticationStore((state) => state.currentTeamId);
+
+  return useQuery({
+    queryKey: ["teams", teamId, "incidents", "analytics", { days }],
+    queryFn: () => {
+      if (!teamId) {
+        return Promise.resolve(null);
+      }
+      return IncidentsAPI.getIncidentAnalytics(teamId, days);
+    },
+    enabled: !!teamId,
+  });
+};

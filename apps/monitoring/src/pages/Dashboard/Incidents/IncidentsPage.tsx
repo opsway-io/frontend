@@ -4,6 +4,7 @@ import { Helmet } from "react-helmet";
 import { Incident } from "../../../api/endpoints/incidents";
 import Container from "../../../components/Container/Container";
 import { useIncidents } from "../../../hooks/incidents.query";
+import IncidentAnalyticsBar from "./components/IncidentAnalyticsBar";
 import IncidentsDataGrid from "./components/IncidentsDataGrid";
 
 type IncidentsTab = "active" | "history";
@@ -50,6 +51,8 @@ const IncidentsPage: FunctionComponent = () => {
         header="Incidents"
         description="An overview of action required and resolved incidents across your infrastructure."
       >
+        <IncidentAnalyticsBar />
+
         <Tabs
           value={tab}
           onChange={(_, value) => setTab(value as IncidentsTab)}

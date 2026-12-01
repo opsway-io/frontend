@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
 
 export default function LogSearchTeamRedirectPage() {
-  redirect("/?view=team");
+  redirect("https://my.opsway.eu/team");
 }

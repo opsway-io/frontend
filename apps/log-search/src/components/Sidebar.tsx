@@ -1,6 +1,11 @@
 "use client";
 
 import React from "react";
+import {
+  getHubBillingUrl,
+  getHubSettingsUrl,
+  getHubTeamUrl,
+} from "@opsway/shell";
 import { Divider, Tooltip, Typography } from "@mui/material";
 import ArrowBackIcon from "@mui/icons-material/ArrowBack";
 import ArrowForwardIcon from "@mui/icons-material/ArrowForward";
@@ -247,40 +252,31 @@ export function Sidebar({
         />
       </SidebarSection>
 
-      {/* Section 2: Organisation (shared structure across all product sub-sites) */}
-      <SidebarSection label="Organisation" collapsed={isCollapsed}>
+      {/* Section 2: Workspace (Hub) — centralized in my.opsway.eu across all products */}
+      <SidebarSection label="Workspace (Hub)" collapsed={isCollapsed}>
         <SidebarItem
-          text="Usage & Billing"
+          text="Usage & Billing ↗"
           icon={<CreditCardIcon sx={{ fontSize: 18 }} />}
-          active={viewMode === "billing" && !isLive}
+          active={false}
           activeIconColor="#f4ac45"
           collapsed={isCollapsed}
-          onClick={() => {
-            onSelectBilling();
-            onNavigate?.();
-          }}
+          href={getHubBillingUrl("log_search")}
         />
         <SidebarItem
-          text="Team"
+          text="Team & Access ↗"
           icon={<GroupOutlinedIcon sx={{ fontSize: 18 }} />}
-          active={viewMode === "team" && !isLive}
+          active={false}
           activeIconColor="#5185a5"
           collapsed={isCollapsed}
-          onClick={() => {
-            onSelectTeam();
-            onNavigate?.();
-          }}
+          href={getHubTeamUrl()}
         />
         <SidebarItem
-          text="Settings"
+          text="Workspace Settings ↗"
           icon={<SettingsOutlinedIcon sx={{ fontSize: 18 }} />}
-          active={viewMode === "settings" && !isLive}
+          active={false}
           activeIconColor="#5185a5"
           collapsed={isCollapsed}
-          onClick={() => {
-            onSelectSettings();
-            onNavigate?.();
-          }}
+          href={getHubSettingsUrl("general")}
         />
       </SidebarSection>
 

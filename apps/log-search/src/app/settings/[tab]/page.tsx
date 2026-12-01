@@ -1,7 +1,5 @@
 import { redirect } from "next/navigation";
 
-const VALID_TABS = new Set(["general", "integrations", "api-keys"]);
-
 export default async function LogSearchSettingsTabRedirectPage({
   params,
 }: {
@@ -9,13 +7,12 @@ export default async function LogSearchSettingsTabRedirectPage({
 }) {
   const { tab } = await params;
   if (tab === "billing" || tab === "usage") {
-    redirect("/?view=billing");
+    redirect("https://my.opsway.eu/billing?product=log_search");
   }
   if (tab === "ai-agent") {
-    redirect("https://my.opsway.eu/agents?tab=policies");
+    redirect("https://agents.opsway.eu/?tab=policies");
   }
-  if (VALID_TABS.has(tab)) {
-    redirect(`/?view=settings&tab=${tab}`);
-  }
-  redirect("/?view=settings&tab=general");
+  const canonicalTab =
+    tab === "integrations" || tab === "api-keys" ? tab : "general";
+  redirect(`https://my.opsway.eu/settings/${canonicalTab}`);
 }

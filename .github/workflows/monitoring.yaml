@@ -1,0 +1,56 @@
+name: Build & Push Opsway Monitoring UI
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "apps/monitoring/**"
+      - "packages/shell/**"
+      - "packages/ui/**"
+      - ".github/workflows/monitoring.yaml"
+
+jobs:
+  build:
+    runs-on: arc-runner-set
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 8.6.10
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Typecheck & Build Monitoring UI
+        run: |
+          pnpm --filter monitoring typecheck
+          pnpm turbo run build --filter=monitoring
+
+      - name: Login to DockerHub
+        uses: docker/login-action@v3
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - name: Generate build ID
+        id: prep
+        run: |
+          branch=${GITHUB_REF##*/}
+          sha=${GITHUB_SHA::8}
+          ts=$(date +%s)
+          echo "BUILD_ID=${branch}-${sha}-${ts}" >> $GITHUB_OUTPUT
+
+      - name: Build and push image
+        uses: docker/build-push-action@v6
+        with:
+          context: ./apps/monitoring
+          push: true
+          tags: |
+            naueramant/opsway-monitoring-ui:${{ steps.prep.outputs.BUILD_ID }}

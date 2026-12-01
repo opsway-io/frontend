@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
 
 export default function LogSearchBillingRedirectPage() {
-  redirect("/?view=billing");
+  redirect("https://my.opsway.eu/billing?product=log_search");
 }

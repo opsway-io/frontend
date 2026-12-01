@@ -1,11 +1,15 @@
 import { Card, Chip, Stack, Tab, TabList, Tabs } from "@mui/joy";
-import { FunctionComponent, useState } from "react";
+import { FunctionComponent, useMemo, useState } from "react";
 import { Helmet } from "react-helmet";
+import { Incident } from "../../../api/endpoints/incidents";
 import Container from "../../../components/Container/Container";
 import { useIncidents } from "../../../hooks/incidents.query";
 import IncidentsDataGrid from "./components/IncidentsDataGrid";
 
 type IncidentsTab = "active" | "history";
+
+export const isUnacknowledgedAutoResolved = (incident: Incident): boolean =>
+  incident.resolved && !incident.resolvedBy && !incident.acknowledged;
 
 const IncidentsPage: FunctionComponent = () => {
   const [tab, setTab] = useState<IncidentsTab>("active");
@@ -13,13 +17,28 @@ const IncidentsPage: FunctionComponent = () => {
   const { data: activeIncidents } = useIncidents(false, 0, 100);
   const { data: resolvedIncidents } = useIncidents(true, 0, 100);
 
-  const activeCount = activeIncidents?.incidents?.length ?? 0;
-  const resolvedCount = resolvedIncidents?.incidents?.length ?? 0;
+  const { requiresAttention, history } = useMemo(() => {
+    const open = activeIncidents?.incidents ?? [];
+    const resolved = resolvedIncidents?.incidents ?? [];
 
-  const incidents =
-    tab === "active"
-      ? activeIncidents?.incidents
-      : resolvedIncidents?.incidents;
+    const pendingAck = resolved.filter(isUnacknowledgedAutoResolved);
+    const archived = resolved.filter((inc) => !isUnacknowledgedAutoResolved(inc));
+
+    const combinedActive = [...open, ...pendingAck].sort(
+      (a, b) =>
+        new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
+    );
+
+    return {
+      requiresAttention: combinedActive,
+      history: archived,
+    };
+  }, [activeIncidents, resolvedIncidents]);
+
+  const activeCount = requiresAttention.length;
+  const resolvedCount = history.length;
+
+  const incidents = tab === "active" ? requiresAttention : history;
 
   return (
     <>

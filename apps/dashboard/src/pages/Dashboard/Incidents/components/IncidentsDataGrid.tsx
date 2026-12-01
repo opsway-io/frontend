@@ -1,4 +1,4 @@
-import { Button, Chip } from "@mui/joy";
+import { Button, Chip, Stack } from "@mui/joy";
 import moment from "moment";
 import { FunctionComponent } from "react";
 import { Link } from "react-router-dom";
@@ -7,6 +7,7 @@ import DataGrid, {
   DataGridProps,
   GridColDef,
 } from "../../../../components/DataGrid/DataGrid";
+import { useAcknowledgeIncident } from "../../../../hooks/incidents.query";
 import { useMonitors } from "../../../../hooks/monitors.query";
 
 interface IncidentsDataGridProps extends Omit<
@@ -18,11 +19,21 @@ interface IncidentsDataGridProps extends Omit<
   onViewClick?: (incidentId: number) => void;
 }
 
+const isAutoResolvedNeedsAck = (incident: Incident) =>
+  incident.resolved && !incident.resolvedBy && !incident.acknowledged;
+
 const statusLabel = (incident: Incident) => {
   if (!incident.resolved) return "Active";
-  return incident.resolvedBy
-    ? `Resolved by ${incident.resolvedBy.displayName}`
-    : "Autoresolved";
+  if (incident.resolvedBy) {
+    return `Resolved by ${incident.resolvedBy.displayName}`;
+  }
+  return incident.acknowledged ? "Autoresolved" : "Autoresolved · Needs Ack";
+};
+
+const statusColor = (incident: Incident): "danger" | "warning" | "success" => {
+  if (!incident.resolved) return "danger";
+  if (isAutoResolvedNeedsAck(incident)) return "warning";
+  return "success";
 };
 
 const acknowledgedLabel = (incident: Incident) => {
@@ -46,6 +57,7 @@ const IncidentsDataGrid: FunctionComponent<IncidentsDataGridProps> = ({
   ...rest
 }) => {
   const { data: monitorsData } = useMonitors();
+  const acknowledgeIncident = useAcknowledgeIncident();
   const monitors = monitorsData?.monitors ?? [];
 
   const columns: GridColDef<Incident>[] = [
@@ -67,9 +79,9 @@ const IncidentsDataGrid: FunctionComponent<IncidentsDataGridProps> = ({
     {
       field: "status",
       headerName: "Status",
-      minWidth: 110,
+      minWidth: 150,
       renderCell: ({ row }) => (
-        <Chip variant="soft" color={row.resolved ? "success" : "danger"}>
+        <Chip variant="soft" color={statusColor(row)}>
           {statusLabel(row)}
         </Chip>
       ),
@@ -101,34 +113,57 @@ const IncidentsDataGrid: FunctionComponent<IncidentsDataGridProps> = ({
     {
       field: "actions",
       headerName: "",
-      minWidth: 120,
+      minWidth: 210,
       align: "right",
       sortable: false,
-      renderCell: ({ row }) =>
-        onViewClick ? (
-          <Button
-            variant="outlined"
-            color="neutral"
-            sx={{ whiteSpace: "nowrap" }}
-            onClick={(e) => {
-              e.stopPropagation();
-              onViewClick(Number(row.id));
-            }}
-          >
-            View details
-          </Button>
-        ) : (
-          <Button
-            variant="outlined"
-            color="neutral"
-            sx={{ whiteSpace: "nowrap" }}
-            onClick={(e) => e.stopPropagation()}
-            component={Link}
-            to={`/incidents/${row.id}`}
-          >
-            View details
-          </Button>
-        ),
+      renderCell: ({ row }) => (
+        <Stack direction="row" spacing={1} justifyContent="flex-end">
+          {!row.acknowledged && (
+            <Button
+              variant="soft"
+              color="warning"
+              size="sm"
+              sx={{ whiteSpace: "nowrap" }}
+              loading={
+                acknowledgeIncident.isPending &&
+                acknowledgeIncident.variables?.incidentId === Number(row.id)
+              }
+              onClick={(e) => {
+                e.stopPropagation();
+                acknowledgeIncident.mutate({ incidentId: Number(row.id) });
+              }}
+            >
+              Acknowledge
+            </Button>
+          )}
+          {onViewClick ? (
+            <Button
+              variant="outlined"
+              color="neutral"
+              size="sm"
+              sx={{ whiteSpace: "nowrap" }}
+              onClick={(e) => {
+                e.stopPropagation();
+                onViewClick(Number(row.id));
+              }}
+            >
+              View details
+            </Button>
+          ) : (
+            <Button
+              variant="outlined"
+              color="neutral"
+              size="sm"
+              sx={{ whiteSpace: "nowrap" }}
+              onClick={(e) => e.stopPropagation()}
+              component={Link}
+              to={`/incidents/${row.id}`}
+            >
+              View details
+            </Button>
+          )}
+        </Stack>
+      ),
     },
   ];
 

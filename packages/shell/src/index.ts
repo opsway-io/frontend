@@ -16,3 +16,24 @@ export type {
   ShellTeamEntitlement,
   ShellTeamSubscription,
 } from "./ProductUsagePanel";
+export { OpswaySessionProvider, useOpswaySession } from "./session";
+export type {
+  OpswayProductEntitlement,
+  OpswaySessionProviderProps,
+  OpswaySessionState,
+  OpswayUserProfile,
+} from "./session";
+export { OpswayQuotaBanner } from "./OpswayQuotaBanner";
+export type { OpswayQuotaBannerProps } from "./OpswayQuotaBanner";
+export {
+  getHubAccountUrl,
+  getHubBillingUrl,
+  getHubLoginUrl,
+  getHubSettingsUrl,
+  getHubTeamUrl,
+  getHubWorkspaceLinks,
+  HUB_BASE_URL,
+} from "./hubLinks";
+export type { HubWorkspaceLink } from "./hubLinks";
+export { AgentInvestigationWidget } from "./AgentInvestigationWidget";
+export type { AgentInvestigationWidgetProps } from "./AgentInvestigationWidget";

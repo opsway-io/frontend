@@ -33,8 +33,8 @@ export const SUITE_APPS: SuiteAppMeta[] = [
     shortName: "Agents",
     desc: "AI SRE, Incident RCA & MCP Gateway",
     accentColor: "#a871b7",
-    url: "https://my.opsway.eu/agents",
-    guideUrl: "https://my.opsway.eu/info/agents",
+    url: "https://agents.opsway.eu",
+    guideUrl: "https://agents.opsway.eu/info",
   },
   {
     id: "monitoring",

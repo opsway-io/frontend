@@ -1,5 +1,6 @@
 import {
   Button,
+  Checkbox,
   FormControl,
   FormLabel,
   Input,
@@ -11,7 +12,10 @@ import {
 import { FunctionComponent, useEffect } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { useCreateReport } from "../../../../hooks/reports.query";
-import { IPostReportRequest } from "../../../../api/endpoints/reports";
+import {
+  IPostReportRequest,
+  ReportSection,
+} from "../../../../api/endpoints/reports";
 import { enqueueSnackbar } from "notistack";
 import moment from "moment";
 import {
@@ -28,9 +32,16 @@ interface GenerateReportDialogProps {
   defaultReportType?: ReportType;
 }
 
+const ALL_SECTIONS: { value: ReportSection; label: string }[] = [
+  { value: "UPTIME", label: "Uptime overview" },
+  { value: "PERFORMANCE", label: "Performance overview" },
+  { value: "INCIDENT", label: "Incident overview" },
+];
+
 /** The last month up to today. */
 const defaultValues = (reportType: ReportType): IPostReportRequest => ({
   reportType,
+  sections: ["UPTIME", "PERFORMANCE", "INCIDENT"],
   start: moment().subtract(1, "months").format("YYYY-MM-DD"),
   end: moment().format("YYYY-MM-DD"),
 });
@@ -42,7 +53,7 @@ const GenerateReportDialog: FunctionComponent<GenerateReportDialogProps> = ({
 }) => {
   const { mutateAsync: createReport, isPending: isLoading } = useCreateReport();
 
-  const { control, handleSubmit, reset } = useForm<IPostReportRequest>({
+  const { control, handleSubmit, reset, watch } = useForm<IPostReportRequest>({
     defaultValues: defaultValues(defaultReportType),
   });
 
@@ -52,14 +63,28 @@ const GenerateReportDialog: FunctionComponent<GenerateReportDialogProps> = ({
     }
   }, [open, defaultReportType, reset]);
 
+  const selectedReportType = watch("reportType");
+  const selectedSections = watch("sections") ?? [];
+
   // The type is fixed when picked from a specific (non uptime) report card.
   const canChangeType =
     defaultReportType === "CUSTOM" || defaultReportType === "UPTIME";
 
   const onSubmit = async (data: IPostReportRequest) => {
+    if (
+      data.reportType === "CUSTOM" &&
+      (!data.sections || data.sections.length === 0)
+    ) {
+      enqueueSnackbar("Select at least one section for a custom report", {
+        variant: "warning",
+      });
+      return;
+    }
+
     try {
       await createReport({
-        ...data,
+        reportType: data.reportType,
+        ...(data.reportType === "CUSTOM" ? { sections: data.sections } : {}),
         start: moment(data.start).startOf("day").toISOString(),
         end: moment(data.end).endOf("day").toISOString(),
       });
@@ -104,6 +129,39 @@ const GenerateReportDialog: FunctionComponent<GenerateReportDialogProps> = ({
               )}
             />
 
+            {selectedReportType === "CUSTOM" && (
+              <Controller
+                name="sections"
+                control={control}
+                render={({ field }) => {
+                  const current = field.value ?? [];
+                  const toggle = (section: ReportSection) => {
+                    if (current.includes(section)) {
+                      field.onChange(current.filter((s) => s !== section));
+                    } else {
+                      field.onChange([...current, section]);
+                    }
+                  };
+
+                  return (
+                    <FormControl required>
+                      <FormLabel>Included Sections</FormLabel>
+                      <Stack spacing={1} sx={{ mt: 0.5 }}>
+                        {ALL_SECTIONS.map((opt) => (
+                          <Checkbox
+                            key={opt.value}
+                            label={opt.label}
+                            checked={current.includes(opt.value)}
+                            onChange={() => toggle(opt.value)}
+                          />
+                        ))}
+                      </Stack>
+                    </FormControl>
+                  );
+                }}
+              />
+            )}
+
             <Stack direction={{ xs: "column", sm: "row" }} spacing={2}>
               <Controller
                 name="start"
@@ -140,7 +198,13 @@ const GenerateReportDialog: FunctionComponent<GenerateReportDialogProps> = ({
           >
             Cancel
           </Button>
-          <Button type="submit" loading={isLoading}>
+          <Button
+            type="submit"
+            loading={isLoading}
+            disabled={
+              selectedReportType === "CUSTOM" && selectedSections.length === 0
+            }
+          >
             Generate
           </Button>
         </DialogActions>

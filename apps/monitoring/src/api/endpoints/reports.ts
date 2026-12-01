@@ -49,6 +49,7 @@ interface MonitorPerformance {
 interface MonitorIncident {
   monitorId: number;
   count: number;
+  resolvedCount?: number;
 }
 
 export interface ReportData {
@@ -75,8 +76,11 @@ export async function getReport(
   Create Team Report
 */
 
+export type ReportSection = "UPTIME" | "PERFORMANCE" | "INCIDENT";
+
 export interface IPostReportRequest {
   reportType: "UPTIME" | "PERFORMANCE" | "INCIDENT" | "ALL" | "CUSTOM";
+  sections?: ReportSection[];
   start: string;
   end: string;
 }

@@ -64,7 +64,9 @@ import {
   useSetActivePantomathProduct,
   useSyncPantomathProduct,
   useTeamUsage,
+  useTriggerAgentEvent,
 } from "../../../hooks/suite.query";
+import AgentTriggersPanel from "../Agents/components/AgentTriggersPanel";
 
 type PantomathTab = "playground" | "products" | "mcp";
 
@@ -159,6 +161,7 @@ const PantomathPage: FunctionComponent = () => {
   const deleteProductMutation = useDeletePantomathProduct();
   const syncProductMutation = useSyncPantomathProduct();
   const deleteRepoMutation = useDeletePantomathProductRepo();
+  const triggerAgentMutation = useTriggerAgentEvent();
 
   const pantomathUsage = usage?.products?.pantomath;
   const pantomathProducts = useMemo(
@@ -886,20 +889,59 @@ const PantomathPage: FunctionComponent = () => {
                               {activeEntry.response.durationMs} ms
                             </Chip>
                           </Stack>
-                          <Button
-                            size="sm"
-                            variant="outlined"
-                            color="neutral"
-                            startDecorator={<IoCopyOutline />}
-                            onClick={() =>
-                              copyToClipboard(
-                                activeEntry.response.markdown || "",
-                                "Markdown response",
-                              )
-                            }
-                          >
-                            Copy Markdown
-                          </Button>
+                          <Stack direction="row" spacing={1}>
+                            <Button
+                              size="sm"
+                              variant="soft"
+                              color="primary"
+                              startDecorator={<IoSparklesOutline />}
+                              loading={triggerAgentMutation.isPending}
+                              onClick={() => {
+                                const svc = activeEntry.product || "pantomath";
+                                triggerAgentMutation.mutate(
+                                  {
+                                    product: "pantomath",
+                                    triggerType: "pantomath.post_deploy_check",
+                                    triggerSource: "MANUAL_UI",
+                                    serviceName: svc,
+                                    title: `Agent Context Investigation: ${svc}`,
+                                    summary: `Investigate using Agent Context query "${activeEntry.query}". Context snippet: ${(activeEntry.response.markdown || "").slice(0, 600)}`,
+                                    force: true,
+                                  },
+                                  {
+                                    onSuccess: (inv) => {
+                                      enqueueSnackbar(
+                                        `Autonomous Agent investigation ${inv.uuid} launched for "${svc}"`,
+                                        { variant: "success" },
+                                      );
+                                    },
+                                    onError: () => {
+                                      enqueueSnackbar(
+                                        "Failed to launch Autonomous Agent investigation",
+                                        { variant: "error" },
+                                      );
+                                    },
+                                  },
+                                );
+                              }}
+                            >
+                              Investigate with AI
+                            </Button>
+                            <Button
+                              size="sm"
+                              variant="outlined"
+                              color="neutral"
+                              startDecorator={<IoCopyOutline />}
+                              onClick={() =>
+                                copyToClipboard(
+                                  activeEntry.response.markdown || "",
+                                  "Markdown response",
+                                )
+                              }
+                            >
+                              Copy Markdown
+                            </Button>
+                          </Stack>
                         </Stack>
 
                         {activeEntry.response.isError && (
@@ -1369,6 +1411,9 @@ const PantomathPage: FunctionComponent = () => {
                   </Stack>
                 </Card>
               )}
+
+              {/* In-app Agent Context Autonomous Agent Trigger Rules */}
+              <AgentTriggersPanel productFilter={["pantomath"]} />
             </Stack>
           )}
 

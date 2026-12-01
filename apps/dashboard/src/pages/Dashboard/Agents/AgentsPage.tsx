@@ -51,6 +51,7 @@ import { AgentNotificationsSection } from "./components/AgentNotificationsSectio
 import AgentTriggersPanel from "./components/AgentTriggersPanel";
 import {
   AgentConfig,
+  AgentTriggerProduct,
   ExternalMCPServerConfig,
   RemediationPlaybookConfig,
 } from "../../../api/endpoints/suite";
@@ -59,8 +60,10 @@ import { useIncidents } from "../../../hooks/incidents.query";
 import {
   useAgentConfig,
   useApproveRemediation,
-  useIncidentInvestigations,
+  useLogSearchServices,
   useRejectRemediation,
+  useTeamInvestigations,
+  useTriggerAgentEvent,
   useTriggerInvestigation,
   useUpdateAgentConfig,
 } from "../../../hooks/suite.query";
@@ -214,7 +217,11 @@ export const AgentsPage: FunctionComponent = () => {
           )}
 
           {/* Tab 2: Product Triggers & Hooks */}
-          {currentTab === "triggers" && <AgentTriggersPanel />}
+          {currentTab === "triggers" && (
+            <AgentTriggersPanel
+              onNavigateInvestigations={() => setSearchParams({ tab: "investigations" })}
+            />
+          )}
 
           {/* Tab 3: Agent Policies & Autonomy */}
           {currentTab === "policies" && <PoliciesView />}
@@ -265,92 +272,193 @@ const getStatusChip = (status: string) => {
   }
 };
 
+const PRODUCT_BADGE_LABELS: Record<string, { label: string; color: "success" | "primary" | "warning" | "danger" | "neutral" }> = {
+  monitoring: { label: "Monitoring", color: "success" },
+  log_search: { label: "Log Search", color: "primary" },
+  pantomath: { label: "Agent Context", color: "warning" },
+  schedule: { label: "Scheduled", color: "primary" },
+  platform: { label: "Governance", color: "danger" },
+  webhook: { label: "Webhook / API", color: "neutral" },
+};
+
 const InvestigationsView: FunctionComponent<InvestigationsViewProps> = ({
   allIncidents,
   selectedIncidentId,
   onSelectIncident,
 }) => {
-  const activeIncident = allIncidents.find((i) => i.id === selectedIncidentId);
-  const targetIncidentId = selectedIncidentId;
-  const { data, isPending } = useIncidentInvestigations(targetIncidentId);
-  const triggerInvestigation = useTriggerInvestigation(targetIncidentId);
-  const approveRemediation = useApproveRemediation(targetIncidentId);
-  const rejectRemediation = useRejectRemediation(targetIncidentId);
+  const { data: teamData, isPending } = useTeamInvestigations(50);
+  const { data: logServicesData } = useLogSearchServices();
+  const triggerInvestigation = useTriggerInvestigation(selectedIncidentId);
+  const triggerAgentEvent = useTriggerAgentEvent();
+  const approveRemediation = useApproveRemediation();
+  const rejectRemediation = useRejectRemediation();
 
+  const [productFilter, setProductFilter] = useState<string>("all");
+  const [selectedRunId, setSelectedRunId] = useState<number | null>(null);
   const [promptModalOpen, setPromptModalOpen] = useState(false);
+  const [launchMode, setLaunchMode] = useState<"adhoc" | "incident">(
+    allIncidents.length > 0 ? "incident" : "adhoc"
+  );
+  const [adhocProduct, setAdhocProduct] = useState<AgentTriggerProduct>("monitoring");
+  const [adhocService, setAdhocService] = useState("suite-wide");
+  const [adhocTitle, setAdhocTitle] = useState("");
   const [userPrompt, setUserPrompt] = useState("");
   const [expandedSteps, setExpandedSteps] = useState<Record<number, boolean>>({});
 
-  const investigations = data?.investigations || [];
-  const latest = investigations.length > 0 ? investigations[0] : null;
+  const allRuns = teamData?.investigations || [];
+  const filteredRuns =
+    productFilter === "all"
+      ? allRuns
+      : allRuns.filter((r) => (r.sourceProduct || "monitoring") === productFilter);
+
+  const latest =
+    filteredRuns.find((r) => r.id === selectedRunId) ||
+    (filteredRuns.length > 0 ? filteredRuns[0] : null);
+
+  const linkedIncident = latest?.incidentId
+    ? allIncidents.find((i) => i.id === latest.incidentId)
+    : null;
+
+  const availableServices = logServicesData?.services || [];
 
   const handleTrigger = () => {
-    triggerInvestigation.mutate(userPrompt || undefined, {
-      onSuccess: () => {
-        enqueueSnackbar("Autonomous investigation started", { variant: "success" });
-        setPromptModalOpen(false);
-        setUserPrompt("");
+    if (launchMode === "incident" && allIncidents.length > 0) {
+      triggerInvestigation.mutate(userPrompt || undefined, {
+        onSuccess: (inv) => {
+          enqueueSnackbar("Autonomous investigation started", { variant: "success" });
+          setSelectedRunId(inv.id);
+          setPromptModalOpen(false);
+          setUserPrompt("");
+        },
+        onError: () => {
+          enqueueSnackbar("Failed to start investigation", { variant: "error" });
+        },
+      });
+      return;
+    }
+
+    const svc = adhocService.trim() || "suite-wide";
+    const title = adhocTitle.trim() || `On-Demand Investigation: ${svc}`;
+    const summary =
+      userPrompt.trim() ||
+      `Run a cross-product investigation for "${svc}" using Monitoring, Log Search, and Agent Context MCP tools.`;
+
+    triggerAgentEvent.mutate(
+      {
+        product: adhocProduct,
+        triggerType: "manual.prompt",
+        triggerSource: "MANUAL_UI",
+        serviceName: svc,
+        title,
+        summary,
+        userPrompt: userPrompt.trim() || undefined,
+        force: true,
       },
-      onError: () => {
-        enqueueSnackbar("Failed to start investigation", { variant: "error" });
-      },
-    });
+      {
+        onSuccess: (inv) => {
+          enqueueSnackbar(`Launched standalone investigation ${inv.uuid}`, { variant: "success" });
+          setProductFilter("all");
+          setSelectedRunId(inv.id);
+          setPromptModalOpen(false);
+          setAdhocTitle("");
+          setUserPrompt("");
+        },
+        onError: () => {
+          enqueueSnackbar("Failed to launch standalone investigation", { variant: "error" });
+        },
+      }
+    );
   };
 
   return (
     <Stack spacing={3}>
-      {/* Target incident selector & Trigger Bar */}
+      {/* Cross-Product Run Filter & Selector Bar */}
       <Card variant="outlined" sx={{ bgcolor: "background.surface", p: 2 }}>
-        <Stack
-          direction={{ xs: "column", md: "row" }}
-          justifyContent="space-between"
-          alignItems={{ xs: "flex-start", md: "center" }}
-          gap={2}
-        >
-          <Box sx={{ minWidth: 260 }}>
-            <Typography level="body-xs" textColor="text.tertiary" sx={{ mb: 0.5 }}>
-              SELECT INCIDENT / MONITOR CONTEXT:
-            </Typography>
-            <Select
-              size="sm"
-              value={selectedIncidentId || (allIncidents[0]?.id ?? 1)}
-              onChange={(_, val) => val && onSelectIncident(Number(val))}
-              sx={{ minWidth: 280 }}
-            >
-              {allIncidents.map((inc) => (
-                <Option key={inc.id} value={inc.id}>
-                  #{inc.id}: {inc.title || `Incident on monitor #${inc.monitorId || 1}`}
-                </Option>
+        <Stack spacing={2}>
+          <Stack
+            direction={{ xs: "column", md: "row" }}
+            justifyContent="space-between"
+            alignItems={{ xs: "flex-start", md: "center" }}
+            gap={2}
+          >
+            <Stack direction="row" spacing={0.75} flexWrap="wrap" useFlexGap alignItems="center">
+              {[
+                { key: "all", label: `All Runs (${allRuns.length})` },
+                { key: "monitoring", label: "Monitoring" },
+                { key: "log_search", label: "Log Search" },
+                { key: "pantomath", label: "Agent Context" },
+                { key: "schedule", label: "Scheduled" },
+                { key: "platform", label: "Governance" },
+                { key: "webhook", label: "Webhooks" },
+              ].map((item) => (
+                <Chip
+                  key={item.key}
+                  size="sm"
+                  variant={productFilter === item.key ? "solid" : "outlined"}
+                  color={productFilter === item.key ? "primary" : "neutral"}
+                  onClick={() => {
+                    setProductFilter(item.key);
+                    setSelectedRunId(null);
+                  }}
+                  sx={{ cursor: "pointer" }}
+                >
+                  {item.label}
+                </Chip>
               ))}
-              {allIncidents.length === 0 && (
-                <Option value={1}>#1: System Sample Incident (Simulated)</Option>
-              )}
-            </Select>
-          </Box>
+            </Stack>
 
-          <Stack direction="row" spacing={1.5} alignItems="center">
-            {activeIncident && (
-              <Chip
-                size="sm"
-                variant="soft"
-                color={activeIncident.resolved ? "success" : "danger"}
-                startDecorator={<PiFireSimpleBold />}
-              >
-                {activeIncident.resolved ? "RESOLVED" : "ACTIVE INCIDENT"}
-              </Chip>
-            )}
             <Button
               variant="solid"
               color="primary"
               size="sm"
               startDecorator={<IoPlayOutline />}
-              loading={triggerInvestigation.isPending}
+              loading={triggerInvestigation.isPending || triggerAgentEvent.isPending}
               onClick={() => setPromptModalOpen(true)}
-              sx={{ bgcolor: "#A871B7", "&:hover": { bgcolor: "#8f579d" } }}
+              sx={{ bgcolor: "#A871B7", "&:hover": { bgcolor: "#8f579d" }, flexShrink: 0 }}
             >
               Run Autonomous Investigation
             </Button>
           </Stack>
+
+          {filteredRuns.length > 0 && (
+            <Stack
+              direction={{ xs: "column", md: "row" }}
+              justifyContent="space-between"
+              alignItems={{ xs: "flex-start", md: "center" }}
+              gap={1.5}
+            >
+              <Box sx={{ minWidth: 280, flex: 1, maxWidth: 640 }}>
+                <Typography level="body-xs" textColor="text.tertiary" sx={{ mb: 0.5 }}>
+                  SELECT AGENT RUN ({filteredRuns.length} SHOWN):
+                </Typography>
+                <Select
+                  size="sm"
+                  value={latest?.id || filteredRuns[0].id}
+                  onChange={(_, val) => val && setSelectedRunId(Number(val))}
+                  sx={{ width: "100%" }}
+                >
+                  {filteredRuns.map((run) => (
+                    <Option key={run.id} value={run.id}>
+                      [{run.status}] {PRODUCT_BADGE_LABELS[run.sourceProduct || "monitoring"]?.label || run.sourceProduct} ·{" "}
+                      {run.serviceName || "suite-wide"} ({run.triggerType || run.triggerSource}) —{" "}
+                      {new Date(run.startedAt || run.createdAt).toLocaleString()}
+                    </Option>
+                  ))}
+                </Select>
+              </Box>
+
+              {linkedIncident && (
+                <Chip
+                  size="sm"
+                  variant="soft"
+                  color={linkedIncident.resolved ? "success" : "danger"}
+                  startDecorator={<PiFireSimpleBold />}
+                >
+                  Incident #{linkedIncident.id}: {linkedIncident.resolved ? "RESOLVED" : "ACTIVE"}
+                </Chip>
+              )}
+            </Stack>
+          )}
         </Stack>
       </Card>
 
@@ -359,7 +467,7 @@ const InvestigationsView: FunctionComponent<InvestigationsViewProps> = ({
         <Card variant="outlined" sx={{ p: 4, textAlign: "center", bgcolor: "background.surface" }}>
           <CircularProgress sx={{ mx: "auto", mb: 2 }} />
           <Typography level="body-sm" textColor="text.secondary">
-            Loading agent investigation data...
+            Loading cross-product agent investigation history...
           </Typography>
         </Card>
       ) : latest ? (
@@ -373,14 +481,26 @@ const InvestigationsView: FunctionComponent<InvestigationsViewProps> = ({
               gap={1}
             >
               <Box>
-                <Stack direction="row" spacing={1.5} alignItems="center">
+                <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap">
                   <Typography level="title-lg" sx={{ fontWeight: 700 }}>
                     ReAct Investigation: {latest.serviceName || "Core Services"}
                   </Typography>
                   {getStatusChip(latest.status)}
+                  <Chip
+                    size="sm"
+                    variant="soft"
+                    color={PRODUCT_BADGE_LABELS[latest.sourceProduct || "monitoring"]?.color || "neutral"}
+                  >
+                    {PRODUCT_BADGE_LABELS[latest.sourceProduct || "monitoring"]?.label || latest.sourceProduct || "Monitoring"}
+                  </Chip>
+                  {latest.triggerType && (
+                    <Chip size="sm" variant="outlined" color="neutral">
+                      <code>{latest.triggerType}</code>
+                    </Chip>
+                  )}
                 </Stack>
                 <Typography level="body-xs" textColor="text.tertiary" sx={{ mt: 0.5 }}>
-                  Triggered by: <strong>{latest.triggerSource}</strong> • Execution:{" "}
+                  Run ID: <code>{latest.uuid}</code> • Triggered by: <strong>{latest.triggerSource}</strong> • Execution:{" "}
                   <strong>{latest.executionMode}</strong> • Duration:{" "}
                   <strong>{latest.durationMs}ms</strong>
                 </Typography>
@@ -671,32 +791,111 @@ const InvestigationsView: FunctionComponent<InvestigationsViewProps> = ({
         </Card>
       )}
 
-      {/* Manual Trigger Modal */}
+      {/* Manual Trigger Modal (Incident OR Standalone Ad-Hoc Prompt) */}
       <Modal open={promptModalOpen} onClose={() => setPromptModalOpen(false)}>
-        <ModalDialog sx={{ width: 500, maxWidth: "95vw" }}>
+        <ModalDialog sx={{ width: 540, maxWidth: "95vw" }}>
           <DialogTitle>Launch Autonomous Investigation</DialogTitle>
           <DialogContent>
             <Stack spacing={2} sx={{ mt: 1 }}>
               <Typography level="body-sm">
-                The agent will fetch uptime probe traces, query ClickHouse logs via FastMCP, correlate error patterns,
-                and generate a root cause analysis with remediation steps.
+                Launch a cross-product investigation across Monitoring, Log Search, and Agent Context via the Unified
+                FastMCP Gateway — bound to an incident or completely standalone.
               </Typography>
-              <FormControl>
-                <FormLabel>Custom Guidance or Focus (Optional)</FormLabel>
+
+              <RadioGroup
+                orientation="horizontal"
+                value={launchMode}
+                onChange={(e) => setLaunchMode(e.target.value as "adhoc" | "incident")}
+                sx={{ gap: 2 }}
+              >
+                <Radio value="adhoc" label="Ad-Hoc Service / Prompt" />
+                <Radio
+                  value="incident"
+                  label={`Monitoring Incident (${allIncidents.length})`}
+                  disabled={allIncidents.length === 0}
+                />
+              </RadioGroup>
+
+              {launchMode === "incident" && allIncidents.length > 0 ? (
+                <FormControl size="sm">
+                  <FormLabel>Target Incident</FormLabel>
+                  <Select
+                    value={selectedIncidentId || allIncidents[0]?.id}
+                    onChange={(_, val) => val && onSelectIncident(Number(val))}
+                  >
+                    {allIncidents.map((inc) => (
+                      <Option key={inc.id} value={inc.id}>
+                        #{inc.id}: {inc.title || `Incident on monitor #${inc.monitorId || 1}`}
+                      </Option>
+                    ))}
+                  </Select>
+                </FormControl>
+              ) : (
+                <>
+                  <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5}>
+                    <FormControl size="sm" sx={{ flex: 1 }}>
+                      <FormLabel>Focus Product</FormLabel>
+                      <Select
+                        value={adhocProduct}
+                        onChange={(_, val) => val && setAdhocProduct(val as AgentTriggerProduct)}
+                      >
+                        <Option value="monitoring">Opsway Monitoring</Option>
+                        <Option value="log_search">Opsway Log Search</Option>
+                        <Option value="pantomath">Agent Context (Codebase)</Option>
+                        <Option value="webhook">Suite-Wide / Custom</Option>
+                      </Select>
+                    </FormControl>
+                    <FormControl size="sm" sx={{ flex: 1 }}>
+                      <FormLabel>Target Service</FormLabel>
+                      <Input
+                        placeholder="suite-wide or service name"
+                        value={adhocService}
+                        onChange={(e) => setAdhocService(e.target.value)}
+                      />
+                    </FormControl>
+                  </Stack>
+                  {availableServices.length > 0 && (
+                    <Stack direction="row" spacing={0.5} flexWrap="wrap" useFlexGap>
+                      {["suite-wide", ...availableServices.slice(0, 6)].map((svc) => (
+                        <Chip
+                          key={svc}
+                          size="sm"
+                          variant={adhocService === svc ? "solid" : "outlined"}
+                          onClick={() => setAdhocService(svc)}
+                          sx={{ cursor: "pointer" }}
+                        >
+                          {svc}
+                        </Chip>
+                      ))}
+                    </Stack>
+                  )}
+                  <FormControl size="sm">
+                    <FormLabel>Investigation Title (Optional)</FormLabel>
+                    <Input
+                      placeholder="e.g. Post-deploy checkout latency audit"
+                      value={adhocTitle}
+                      onChange={(e) => setAdhocTitle(e.target.value)}
+                    />
+                  </FormControl>
+                </>
+              )}
+
+              <FormControl size="sm">
+                <FormLabel>Investigation Prompt / Operator Focus</FormLabel>
                 <Input
-                  placeholder="e.g. Focus on database connection pool or 504 timeouts..."
+                  placeholder="e.g. Why did checkout latency spike at 14:10? Check DB pool and recent deploys..."
                   value={userPrompt}
                   onChange={(e) => setUserPrompt(e.target.value)}
                 />
               </FormControl>
-              <Stack direction="row" spacing={1.5} justifyContent="flex-end" sx={{ mt: 2 }}>
+              <Stack direction="row" spacing={1.5} justifyContent="flex-end" sx={{ mt: 1 }}>
                 <Button variant="outlined" color="neutral" onClick={() => setPromptModalOpen(false)}>
                   Cancel
                 </Button>
                 <Button
                   variant="solid"
                   onClick={handleTrigger}
-                  loading={triggerInvestigation.isPending}
+                  loading={triggerInvestigation.isPending || triggerAgentEvent.isPending}
                   sx={{ bgcolor: "#A871B7", "&:hover": { bgcolor: "#8f579d" } }}
                 >
                   Start Investigation

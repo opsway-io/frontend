@@ -20,6 +20,7 @@ import {
   IoCheckmarkCircle,
   IoChevronDown,
   IoChevronForward,
+  IoCloseCircleOutline,
   IoConstructOutline,
   IoOpenOutline,
   IoPlayOutline,
@@ -30,6 +31,7 @@ import { PiTerminalWindowBold } from "react-icons/pi";
 import {
   useApproveRemediation,
   useIncidentInvestigations,
+  useRejectRemediation,
   useTriggerInvestigation,
 } from "../../../../../hooks/suite.query";
 import AgentInsightsBanner from "../../../../../components/AgentInsightsBanner/AgentInsightsBanner";
@@ -46,6 +48,7 @@ const AgentInvestigationCard: FunctionComponent<AgentInvestigationCardProps> = (
   const { data, isPending } = useIncidentInvestigations(incidentId);
   const triggerInvestigation = useTriggerInvestigation(incidentId);
   const approveRemediation = useApproveRemediation(incidentId);
+  const rejectRemediation = useRejectRemediation(incidentId);
 
   const [modalOpen, setModalOpen] = useState(false);
   const [userPrompt, setUserPrompt] = useState("");
@@ -204,65 +207,89 @@ const AgentInvestigationCard: FunctionComponent<AgentInvestigationCardProps> = (
                   </Alert>
                 )}
 
-                {/* Remediation Action Card */}
+                {/* Remediation Actions */}
                 {latest.remediationActions && latest.remediationActions.length > 0 && (
-                  <Box sx={{ border: "1px solid", borderColor: "divider", borderRadius: "md", p: 2 }}>
-                    <Stack spacing={1.5}>
-                      <Stack direction="row" justifyContent="space-between" alignItems="center">
-                        <Stack direction="row" alignItems="center" spacing={1}>
-                          <IoConstructOutline size={18} color="#f4ac45" />
-                          <Typography level="title-sm">Proposed Remediation Action</Typography>
+                  <Stack spacing={1.5}>
+                    {latest.remediationActions.map((act) => (
+                      <Box
+                        key={act.id}
+                        sx={{ border: "1px solid", borderColor: "divider", borderRadius: "md", p: 2 }}
+                      >
+                        <Stack spacing={1.5}>
+                          <Stack direction="row" justifyContent="space-between" alignItems="center">
+                            <Stack direction="row" alignItems="center" spacing={1}>
+                              <IoConstructOutline size={18} color="#f4ac45" />
+                              <Typography level="title-sm">{act.title}</Typography>
+                            </Stack>
+                            <Chip
+                              size="sm"
+                              variant="soft"
+                              color={
+                                act.status === "VERIFIED" || act.status === "EXECUTED"
+                                  ? "success"
+                                  : act.status === "REJECTED" || act.status === "FAILED"
+                                    ? "danger"
+                                    : "warning"
+                              }
+                            >
+                              {act.status}
+                            </Chip>
+                          </Stack>
+
+                          <Typography level="body-sm" textColor="text.secondary">
+                            {act.description}
+                          </Typography>
+
+                          {act.diffOrCommand && (
+                            <PreformattedBlock monospace>
+                              {act.diffOrCommand}
+                            </PreformattedBlock>
+                          )}
+
+                          {(act.status === "VERIFIED" || act.status === "EXECUTED") &&
+                            act.verificationSummary && (
+                              <Alert variant="soft" color="success" size="sm" startDecorator={<IoCheckmarkCircle />}>
+                                {act.verificationSummary}
+                              </Alert>
+                            )}
+
+                          {act.status === "PENDING_APPROVAL" && (
+                            <Stack direction="row" spacing={1} pt={0.5}>
+                              <Button
+                                size="sm"
+                                variant="outlined"
+                                color="danger"
+                                startDecorator={<IoCloseCircleOutline />}
+                                loading={rejectRemediation.isPending}
+                                onClick={() =>
+                                  rejectRemediation.mutate({
+                                    investigationId: latest.id,
+                                    actionId: act.id,
+                                  })
+                                }
+                              >
+                                Reject
+                              </Button>
+                              <Button
+                                size="sm"
+                                variant="solid"
+                                color="success"
+                                loading={approveRemediation.isPending}
+                                onClick={() =>
+                                  approveRemediation.mutate({
+                                    investigationId: latest.id,
+                                    actionId: act.id,
+                                  })
+                                }
+                              >
+                                Approve &amp; Execute Fix
+                              </Button>
+                            </Stack>
+                          )}
                         </Stack>
-                        <Chip
-                          size="sm"
-                          variant="soft"
-                          color={
-                            latest.remediationActions[0].status === "VERIFIED"
-                              ? "success"
-                              : "warning"
-                          }
-                        >
-                          {latest.remediationActions[0].status}
-                        </Chip>
-                      </Stack>
-
-                      <Typography level="body-sm" textColor="text.secondary">
-                        {latest.remediationActions[0].title}: {latest.remediationActions[0].description}
-                      </Typography>
-
-                      {latest.remediationActions[0].diffOrCommand && (
-                        <PreformattedBlock monospace>
-                          {latest.remediationActions[0].diffOrCommand}
-                        </PreformattedBlock>
-                      )}
-
-                      {latest.remediationActions[0].status === "VERIFIED" &&
-                        latest.remediationActions[0].verificationSummary && (
-                          <Alert variant="soft" color="success" size="sm" startDecorator={<IoCheckmarkCircle />}>
-                            {latest.remediationActions[0].verificationSummary}
-                          </Alert>
-                        )}
-
-                      {latest.remediationActions[0].status === "PENDING_APPROVAL" && (
-                        <Stack direction="row" spacing={1} pt={0.5}>
-                          <Button
-                            size="sm"
-                            variant="solid"
-                            color="success"
-                            loading={approveRemediation.isPending}
-                            onClick={() =>
-                              approveRemediation.mutate({
-                                investigationId: latest.id,
-                                actionId: latest.remediationActions![0].id,
-                              })
-                            }
-                          >
-                            Approve & Execute Fix
-                          </Button>
-                        </Stack>
-                      )}
-                    </Stack>
-                  </Box>
+                      </Box>
+                    ))}
+                  </Stack>
                 )}
 
                 {/* Correlated Logs */}

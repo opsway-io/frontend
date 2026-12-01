@@ -14,6 +14,7 @@ const AlertingPage: FunctionComponent = () => {
   const tabs: RouteTab[] = [{ label: "Rules", path: "/alerting" }];
   if (Role.ADMIN.equalOrHigher(currentRole)) {
     tabs.push({ label: "Escalation", path: "/alerting/escalation" });
+    tabs.push({ label: "AI Agent Triggers", path: "/alerting/agent-triggers" });
   }
 
   return (

@@ -35,9 +35,25 @@ interface LogTriggerRule {
   threshold: number;
   windowSeconds: number;
   pattern?: string;
+  customPrompt?: string;
   cooldownMinutes: number;
   createIncident: boolean;
 }
+
+type LogTriggerType =
+  | "logs.error_count_threshold"
+  | "logs.error_rate_spike"
+  | "logs.pattern_match"
+  | "logs.saved_query_threshold"
+  | "logs.volume_spike";
+
+const LOG_TRIGGER_LABELS: Record<string, string> = {
+  "logs.error_count_threshold": "Error Count Spike",
+  "logs.error_rate_spike": "Error Rate Surge (%)",
+  "logs.pattern_match": "Critical Regex Pattern",
+  "logs.saved_query_threshold": "Saved Query Threshold",
+  "logs.volume_spike": "Log Volume Surge",
+};
 
 interface RetentionPoliciesPanelProps {
   getAccessToken?: () => Promise<string>;
@@ -87,13 +103,17 @@ export function RetentionPoliciesPanel({
   // Log trigger rules
   const [triggers, setTriggers] = useState<LogTriggerRule[]>([]);
   const [newRuleName, setNewRuleName] = useState("");
-  const [newRuleType, setNewRuleType] = useState<"ERROR_SPIKE" | "PATTERN_MATCH">("ERROR_SPIKE");
+  const [newRuleType, setNewRuleType] = useState<LogTriggerType>(
+    "logs.error_count_threshold",
+  );
   const [newRuleService, setNewRuleService] = useState("");
   const [newRulePattern, setNewRulePattern] = useState("");
+  const [newRulePrompt, setNewRulePrompt] = useState("");
   const [newRuleThreshold, setNewRuleThreshold] = useState(25);
   const [newRuleWindowSec, setNewRuleWindowSec] = useState(300);
-  const [newRuleCooldownMin, setNewRuleCooldownMin] = useState(30);
-  const [newRuleCreateIncident, setNewRuleCreateIncident] = useState(true);
+  const [newRuleCooldownMin, setNewRuleCooldownMin] = useState(15);
+  const [newRuleCreateIncident, setNewRuleCreateIncident] = useState(false);
+  const [testingRuleId, setTestingRuleId] = useState<number | null>(null);
 
   const canManage = myRole === "OWNER" || myRole === "ADMIN";
 
@@ -411,19 +431,29 @@ export function RetentionPoliciesPanel({
             enabled: true,
             serviceFilter: newRuleService.trim() || undefined,
             pattern: newRulePattern.trim() || undefined,
+            customPrompt: newRulePrompt.trim() || undefined,
             threshold: Number(newRuleThreshold) || 10,
             windowSeconds: Number(newRuleWindowSec) || 300,
-            cooldownMinutes: Number(newRuleCooldownMin) || 30,
+            cooldownMinutes: Number(newRuleCooldownMin) || 15,
             createIncident: newRuleCreateIncident,
           }),
         },
       );
+      if (res.status === 402) {
+        const errBody = await res.json().catch(() => ({}));
+        setUpgradePrompt(
+          errBody?.message ||
+            "Active trigger rule limit reached for your plan.",
+        );
+        return;
+      }
       if (!res.ok) {
         const txt = await res.text();
         throw new Error(txt || `Failed to create log trigger (${res.status})`);
       }
       setNewRuleName("");
       setNewRulePattern("");
+      setNewRulePrompt("");
       setNewRuleService("");
       setNotice("Log alert & investigation trigger rule created.");
       await loadAll();
@@ -454,6 +484,49 @@ export function RetentionPoliciesPanel({
       }
     } finally {
       setSaving(false);
+    }
+  };
+
+  const handleTestTrigger = async (rule: LogTriggerRule) => {
+    if (!teamId) return;
+    setTestingRuleId(rule.id);
+    setError(null);
+    setNotice(null);
+    try {
+      const targetSvc = rule.serviceFilter?.trim() || "api";
+      const res = await fetch(
+        `${OPSWAY_API_URL}/v1/teams/${teamId}/agent-events`,
+        {
+          method: "POST",
+          credentials: "include",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            product: "log_search",
+            triggerType: rule.triggerType,
+            triggerRuleId: rule.id,
+            triggerSource: "MANUAL_UI",
+            serviceName: targetSvc,
+            title: `Test Log Trigger: ${rule.name}`,
+            summary: `Manual test fired for Log Search rule "${rule.name}" (${rule.triggerType}) on service "${targetSvc}".`,
+            createIncident: rule.createIncident,
+            force: true,
+          }),
+        },
+      );
+      if (!res.ok) {
+        const txt = await res.text();
+        throw new Error(txt || `Failed to test trigger (${res.status})`);
+      }
+      const inv = await res.json().catch(() => ({}));
+      setNotice(
+        `Launched Autonomous Agent investigation ${inv?.uuid || ""} for "${targetSvc}". View live progress on Opsway Hub → Autonomous Agents.`,
+      );
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Failed to fire test trigger.",
+      );
+    } finally {
+      setTestingRuleId(null);
     }
   };
 
@@ -973,26 +1046,37 @@ export function RetentionPoliciesPanel({
             />
             <select
               value={newRuleType}
-              onChange={(e) =>
-                setNewRuleType(
-                  e.target.value as "ERROR_SPIKE" | "PATTERN_MATCH",
-                )
-              }
+              onChange={(e) => {
+                const nextType = e.target.value as LogTriggerType;
+                setNewRuleType(nextType);
+                if (nextType === "logs.error_rate_spike") setNewRuleThreshold(5);
+                else if (nextType === "logs.pattern_match") setNewRuleThreshold(1);
+                else if (nextType === "logs.saved_query_threshold") setNewRuleThreshold(10);
+                else if (nextType === "logs.volume_spike") setNewRuleThreshold(5000);
+                else setNewRuleThreshold(25);
+              }}
               className="bg-[#14171c] border border-white/10 rounded-lg px-2.5 py-1.5 text-xs text-[#e7e9ee] outline-none"
             >
-              <option value="ERROR_SPIKE">Error Spike</option>
-              <option value="PATTERN_MATCH">Pattern Match</option>
+              <option value="logs.error_count_threshold">Error Count Spike</option>
+              <option value="logs.error_rate_spike">Error Rate Surge (%)</option>
+              <option value="logs.pattern_match">Critical Regex Pattern</option>
+              <option value="logs.saved_query_threshold">Saved Query Threshold</option>
+              <option value="logs.volume_spike">Log Volume Surge</option>
             </select>
             <input
               type="text"
-              placeholder="Service (optional)"
+              placeholder="Service filter (optional, e.g. checkout-*)"
               value={newRuleService}
               onChange={(e) => setNewRuleService(e.target.value)}
               className="bg-[#14171c] border border-white/10 rounded-lg px-3 py-1.5 text-xs text-[#e7e9ee] outline-none"
             />
             <input
               type="text"
-              placeholder="Substring / pattern (optional)"
+              placeholder={
+                newRuleType === "logs.saved_query_threshold"
+                  ? 'Log Search query (e.g. level=ERROR "timeout")'
+                  : "Regex pattern (e.g. OOMKilled|panic:)"
+              }
               value={newRulePattern}
               onChange={(e) => setNewRulePattern(e.target.value)}
               className="bg-[#14171c] border border-white/10 rounded-lg px-3 py-1.5 text-xs text-[#e7e9ee] outline-none"
@@ -1054,6 +1138,13 @@ export function RetentionPoliciesPanel({
                 />
                 Open incident &amp; notify workspace integrations
               </label>
+              <input
+                type="text"
+                placeholder="Custom AI agent instructions (optional)"
+                value={newRulePrompt}
+                onChange={(e) => setNewRulePrompt(e.target.value)}
+                className="flex-1 min-w-[220px] bg-[#14171c] border border-white/10 rounded px-2.5 py-1 text-xs text-[#e7e9ee] outline-none"
+              />
             </div>
           </form>
         )}
@@ -1087,7 +1178,7 @@ export function RetentionPoliciesPanel({
                   >
                     <td className="py-2.5 px-3 font-medium">{r.name}</td>
                     <td className="py-2.5 px-3 text-[#a3aab7]">
-                      {r.triggerType}
+                      {LOG_TRIGGER_LABELS[r.triggerType] || r.triggerType}
                     </td>
                     <td className="py-2.5 px-3 font-mono text-[11px] text-[#a3aab7]">
                       {r.serviceFilter || "*"}
@@ -1111,15 +1202,25 @@ export function RetentionPoliciesPanel({
                       </button>
                     </td>
                     {canManage && (
-                      <td className="py-2.5 px-3 text-right">
-                        <button
-                          type="button"
-                          disabled={saving}
-                          onClick={() => handleDeleteTrigger(r.id)}
-                          className="px-2.5 py-1 rounded-md border border-red-500/30 text-red-300 text-[11px] bg-transparent cursor-pointer hover:bg-red-500/10"
-                        >
-                          Delete
-                        </button>
+                      <td className="py-2.5 px-3 text-right" aria-label="Trigger rule actions">
+                        <div className="inline-flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            disabled={testingRuleId === r.id}
+                            onClick={() => handleTestTrigger(r)}
+                            className="px-2.5 py-1 rounded-md border border-[#a871b7]/40 text-[#d8b4e2] text-[11px] bg-transparent cursor-pointer hover:bg-[#a871b7]/15 disabled:opacity-50"
+                          >
+                            {testingRuleId === r.id ? "Running…" : "Test AI"}
+                          </button>
+                          <button
+                            type="button"
+                            disabled={saving}
+                            onClick={() => handleDeleteTrigger(r.id)}
+                            className="px-2.5 py-1 rounded-md border border-red-500/30 text-red-300 text-[11px] bg-transparent cursor-pointer hover:bg-red-500/10"
+                          >
+                            Delete
+                          </button>
+                        </div>
                       </td>
                     )}
                   </tr>

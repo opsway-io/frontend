@@ -108,10 +108,18 @@ export interface RemediationAction {
   createdAt: string;
 }
 
+export type AgentTriggerProduct =
+  | "monitoring"
+  | "log_search"
+  | "pantomath"
+  | "schedule"
+  | "platform"
+  | "webhook";
+
 export interface AgentTriggerRule {
   id: number;
   teamId: number;
-  product: "monitoring" | "log_search" | "pantomath" | "webhook";
+  product: AgentTriggerProduct;
   triggerType: string;
   name: string;
   description?: string;
@@ -120,11 +128,33 @@ export interface AgentTriggerRule {
   threshold: number;
   windowSeconds: number;
   pattern?: string;
+  scheduleCron?: string;
+  customPrompt?: string;
   cooldownMinutes: number;
   createIncident: boolean;
   remediationLevelOverride?: "ADVISORY" | "APPROVAL_REQUIRED" | "AUTONOMOUS" | "";
+  lastTriggeredAt?: string;
   createdAt?: string;
   updatedAt?: string;
+}
+
+export interface TriggerTypeMeta {
+  product: AgentTriggerProduct;
+  triggerType: string;
+  name: string;
+  description: string;
+  defaultThreshold: number;
+  defaultWindowSeconds: number;
+  defaultCooldownMinutes: number;
+  supportsThreshold: boolean;
+  supportsWindow: boolean;
+  supportsPattern: boolean;
+  patternLabel?: string;
+  patternPlaceholder?: string;
+  supportsSchedule: boolean;
+  defaultScheduleCron?: string;
+  defaultCustomPrompt?: string;
+  defaultCreateIncident: boolean;
 }
 
 export interface IncidentInvestigation {
@@ -210,6 +240,16 @@ export async function testAgentActionNotification(
   return res.data;
 }
 
+export async function getTeamInvestigations(
+  teamId: number,
+  limit = 50
+): Promise<{ investigations: IncidentInvestigation[] }> {
+  const res = await client.get(`/v1/teams/${teamId}/investigations`, {
+    params: { limit },
+  });
+  return res.data;
+}
+
 export async function getIncidentInvestigations(
   teamId: number,
   incidentId: number
@@ -257,7 +297,9 @@ export async function getLogSearchServices(teamId: number): Promise<{ services: 
   return res.data;
 }
 
-export async function getAgentTriggers(teamId: number): Promise<{ triggers: AgentTriggerRule[] }> {
+export async function getAgentTriggers(
+  teamId: number
+): Promise<{ triggers: AgentTriggerRule[]; catalog?: TriggerTypeMeta[] }> {
   const res = await client.get(`/v1/teams/${teamId}/agent-triggers`);
   return res.data;
 }
@@ -286,13 +328,16 @@ export async function deleteAgentTrigger(teamId: number, ruleId: number): Promis
 export async function triggerAgentEvent(
   teamId: number,
   payload: {
-    product: "monitoring" | "log_search" | "pantomath" | "webhook";
+    product: AgentTriggerProduct;
     triggerType: string;
     triggerRuleId?: number;
+    triggerSource?: string;
     serviceName: string;
     title: string;
     summary: string;
+    userPrompt?: string;
     createIncident?: boolean;
+    metadata?: Record<string, unknown>;
     force?: boolean;
   }
 ): Promise<IncidentInvestigation> {

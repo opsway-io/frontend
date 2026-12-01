@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useRef } from "react";
 import {
+  Alert,
   ThemeProvider,
   CssBaseline,
   Button,
@@ -235,6 +236,14 @@ export default function Home() {
   // Sidebar rail collapsed & mobile drawer
   const [collapsed, setCollapsed] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  // Autonomous Agent quick actions
+  const [agentNotice, setAgentNotice] = useState<{
+    severity: "success" | "error";
+    text: string;
+    link?: string;
+  } | null>(null);
+  const [agentActionBusy, setAgentActionBusy] = useState<string | null>(null);
 
   // Check auth or fallback token
   const getEffectiveToken = async (): Promise<string> => {
@@ -638,6 +647,145 @@ export default function Home() {
     auth0.loginWithRedirect();
   };
 
+  const handleInvestigateLog = async (log: LogEvent, key: string) => {
+    const teamId = opswaySession?.teamId;
+    if (!teamId) {
+      setAgentNotice({
+        severity: "error",
+        text: "Sign in to your Opsway workspace to trigger Autonomous Agent investigations.",
+      });
+      return;
+    }
+    setAgentActionBusy(key);
+    setAgentNotice(null);
+    try {
+      const svc =
+        log.service ||
+        (typeof log.service_name === "string" ? log.service_name : "") ||
+        selectedService ||
+        "log-search";
+      const lvl =
+        log.level ||
+        (typeof log.log_level === "string" ? log.log_level : "") ||
+        "LOG";
+      const res = await fetch(
+        `${OPSWAY_API_URL}/v1/teams/${teamId}/agent-events`,
+        {
+          method: "POST",
+          credentials: "include",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            product: "log_search",
+            triggerType: "logs.manual_log_triage",
+            triggerSource: "MANUAL_UI",
+            serviceName: svc,
+            title: `Log Triage: ${lvl} on ${svc}`,
+            summary: `Investigate log event from ${svc} (${lvl} at ${log.timestamp || "recent"}): ${String(log.message || "").slice(0, 500)}`,
+            metadata: {
+              log_id: log.id,
+              service_name: svc,
+              log_level: lvl,
+              query,
+            },
+            force: true,
+          }),
+        },
+      );
+      if (!res.ok) {
+        const txt = await res.text();
+        throw new Error(txt || `HTTP ${res.status}`);
+      }
+      const inv = await res.json().catch(() => ({}));
+      setAgentNotice({
+        severity: "success",
+        text: `Autonomous Agent investigation ${inv?.uuid || ""} started for "${svc}".`,
+        link: "https://my.opsway.eu/agents",
+      });
+    } catch (err) {
+      setAgentNotice({
+        severity: "error",
+        text:
+          err instanceof Error
+            ? err.message
+            : "Failed to trigger Autonomous Agent investigation.",
+      });
+    } finally {
+      setAgentActionBusy(null);
+    }
+  };
+
+  const handleCreateTriggerFromQuery = async () => {
+    const teamId = opswaySession?.teamId;
+    const activeQuery = query.trim();
+    if (!teamId) {
+      setAgentNotice({
+        severity: "error",
+        text: "Sign in to your Opsway workspace to create Autonomous Agent triggers.",
+      });
+      return;
+    }
+    if (!activeQuery) {
+      setAgentNotice({
+        severity: "error",
+        text: "Enter a Log Search query first, then click Create AI Trigger.",
+      });
+      return;
+    }
+    const defaultName = selectedService
+      ? `${selectedService} Query Alert`
+      : `Log Query Trigger (${activeQuery.slice(0, 28)})`;
+    const ruleName =
+      typeof window !== "undefined"
+        ? window.prompt("Name for this Autonomous Agent Log Query Trigger:", defaultName)
+        : defaultName;
+    if (!ruleName || !ruleName.trim()) return;
+
+    setAgentActionBusy("create-query-trigger");
+    setAgentNotice(null);
+    try {
+      const res = await fetch(
+        `${OPSWAY_API_URL}/v1/teams/${teamId}/agent-triggers`,
+        {
+          method: "POST",
+          credentials: "include",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            product: "log_search",
+            triggerType: "logs.saved_query_threshold",
+            name: ruleName.trim(),
+            description: `Automatically run Autonomous Agent when query "${activeQuery}" matches logs.`,
+            enabled: true,
+            serviceFilter: selectedService || "",
+            pattern: activeQuery,
+            threshold: 10,
+            windowSeconds: 300,
+            cooldownMinutes: 15,
+            createIncident: false,
+          }),
+        },
+      );
+      if (!res.ok) {
+        const txt = await res.text();
+        throw new Error(txt || `HTTP ${res.status}`);
+      }
+      setAgentNotice({
+        severity: "success",
+        text: `Created Autonomous Agent trigger "${ruleName.trim()}" for query "${activeQuery}". Manage it in Retention & Policies or Opsway Hub.`,
+        link: "https://my.opsway.eu/agents?tab=triggers",
+      });
+    } catch (err) {
+      setAgentNotice({
+        severity: "error",
+        text:
+          err instanceof Error
+            ? err.message
+            : "Failed to create Autonomous Agent trigger.",
+      });
+    } finally {
+      setAgentActionBusy(null);
+    }
+  };
+
   const handleLogout = async () => {
     try {
       await fetch(`${OPSWAY_API_URL}/v1/auth/logout`, {
@@ -921,6 +1069,29 @@ export default function Home() {
               }}
             >
               <div className="space-y-3">
+                {agentNotice && (
+                  <Alert
+                    severity={agentNotice.severity}
+                    onClose={() => setAgentNotice(null)}
+                    sx={{ borderRadius: "10px", py: 0.5 }}
+                    action={
+                      agentNotice.link ? (
+                        <Button
+                          size="small"
+                          color="inherit"
+                          href={agentNotice.link}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          sx={{ fontSize: "0.75rem", fontWeight: 600 }}
+                        >
+                          Open Agents ↗
+                        </Button>
+                      ) : undefined
+                    }
+                  >
+                    {agentNotice.text}
+                  </Alert>
+                )}
                 {/* Search Input Row */}
                 <div className="flex flex-col sm:flex-row gap-2">
                   <TextField
@@ -951,6 +1122,26 @@ export default function Home() {
                               >
                                 <BookmarkBorderIcon fontSize="small" />
                               </IconButton>
+                            </Tooltip>
+                            <Tooltip title="Create Autonomous Agent trigger from this query">
+                              <Button
+                                size="small"
+                                variant="text"
+                                disabled={agentActionBusy === "create-query-trigger"}
+                                onClick={handleCreateTriggerFromQuery}
+                                sx={{
+                                  ml: 0.5,
+                                  px: 1,
+                                  minWidth: "auto",
+                                  fontSize: "0.7rem",
+                                  fontWeight: 600,
+                                  color: "#c992d9",
+                                  textTransform: "none",
+                                  "&:hover": { bgcolor: "rgba(168, 113, 183, 0.14)" },
+                                }}
+                              >
+                                + AI Trigger
+                              </Button>
                             </Tooltip>
                           </InputAdornment>
                         ),
@@ -1258,8 +1449,31 @@ export default function Home() {
                             unmountOnExit
                           >
                             <div className="mt-2.5 pt-2.5 border-t border-white/[0.08]">
-                              <div className="text-[10px] font-semibold uppercase tracking-wider text-[#7c8494] mb-1">
-                                Raw Event Attributes &amp; Metadata
+                              <div className="flex items-center justify-between gap-2 mb-1.5">
+                                <div className="text-[10px] font-semibold uppercase tracking-wider text-[#7c8494]">
+                                  Raw Event Attributes &amp; Metadata
+                                </div>
+                                <Button
+                                  size="small"
+                                  variant="outlined"
+                                  disabled={agentActionBusy === `mob-${rowKey}`}
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    void handleInvestigateLog(log, `mob-${rowKey}`);
+                                  }}
+                                  sx={{
+                                    py: 0.25,
+                                    px: 1,
+                                    fontSize: "0.7rem",
+                                    textTransform: "none",
+                                    borderColor: "rgba(168, 113, 183, 0.5)",
+                                    color: "#e4b4f0",
+                                  }}
+                                >
+                                  {agentActionBusy === `mob-${rowKey}`
+                                    ? "Launching…"
+                                    : "Investigate with AI"}
+                                </Button>
                               </div>
                               <pre className="p-2.5 rounded-[8px] bg-[#14171c] border border-white/[0.08] text-[11px] font-mono text-[#d5d9e0] overflow-x-auto max-h-60 whitespace-pre-wrap break-all">
                                 {JSON.stringify(log, null, 2)}
@@ -1415,19 +1629,45 @@ export default function Home() {
                                       borderLeft: "2px solid rgba(255, 255, 255, 0.16)",
                                     }}
                                   >
-                                    <Typography
-                                      variant="caption"
-                                      sx={{
-                                        display: "block",
-                                        fontWeight: 600,
-                                        color: "#7c8494",
-                                        textTransform: "uppercase",
-                                        letterSpacing: "0.06em",
-                                        mb: 1,
-                                      }}
-                                    >
-                                      Raw Event Attributes & Metadata
-                                    </Typography>
+                                    <div className="flex items-center justify-between gap-2 mb-2">
+                                      <Typography
+                                        variant="caption"
+                                        sx={{
+                                          display: "block",
+                                          fontWeight: 600,
+                                          color: "#7c8494",
+                                          textTransform: "uppercase",
+                                          letterSpacing: "0.06em",
+                                        }}
+                                      >
+                                        Raw Event Attributes & Metadata
+                                      </Typography>
+                                      <Button
+                                        size="small"
+                                        variant="outlined"
+                                        disabled={agentActionBusy === `desk-${rowKey}`}
+                                        onClick={(e) => {
+                                          e.stopPropagation();
+                                          void handleInvestigateLog(log, `desk-${rowKey}`);
+                                        }}
+                                        sx={{
+                                          py: 0.25,
+                                          px: 1.25,
+                                          fontSize: "0.75rem",
+                                          textTransform: "none",
+                                          borderColor: "rgba(168, 113, 183, 0.5)",
+                                          color: "#e4b4f0",
+                                          "&:hover": {
+                                            borderColor: "#a871b7",
+                                            bgcolor: "rgba(168, 113, 183, 0.14)",
+                                          },
+                                        }}
+                                      >
+                                        {agentActionBusy === `desk-${rowKey}`
+                                          ? "Launching AI Agent…"
+                                          : "Investigate with AI Agent"}
+                                      </Button>
+                                    </div>
                                     <pre className="p-3 rounded-[10px] bg-[#191c22] border border-white/[0.08] text-xs font-mono text-[#d5d9e0] overflow-x-auto max-h-60">
                                       {JSON.stringify(log, null, 2)}
                                     </pre>

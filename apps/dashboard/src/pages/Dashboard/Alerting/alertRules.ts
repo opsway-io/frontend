@@ -14,6 +14,7 @@ export const CHANNEL_OPTIONS = [
   "voice",
   "datadog",
   "new_relic",
+  "autonomous_agent",
 ];
 
 export const CONDITION_OPTIONS = [
@@ -27,6 +28,7 @@ export const CONDITION_OPTIONS = [
   { label: "SSL Certificate Expiry", value: "SSL/TLS Cert Expiry" },
   { label: "Anomaly Detected", value: "Anomaly Detected" },
   { label: "Target Down", value: "Target Down" },
+  { label: "Heartbeat Down", value: "Heartbeat Down" },
 ];
 
 export interface AlertRuleFormValues {

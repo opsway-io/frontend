@@ -9,6 +9,7 @@ import {
   triggerAgentEvent,
   AgentTriggerRule,
   getEntitlements,
+  getTeamInvestigations,
   getIncidentInvestigations,
   getLogSearchServices,
   getServiceCatalog,
@@ -129,6 +130,22 @@ export function useTestAgentNotification() {
   });
 }
 
+export function useTeamInvestigations(limit = 50) {
+  const currentTeamId = useAuthenticationStore((s) => s.currentTeamId);
+  return useQuery({
+    queryKey: ["teamInvestigations", currentTeamId, limit],
+    queryFn: () => getTeamInvestigations(currentTeamId || 1, limit),
+    enabled: !!currentTeamId,
+    refetchInterval: (query) => {
+      const invs = query.state.data?.investigations;
+      if (invs && invs.some((inv) => inv.status === "RUNNING" || inv.status === "QUEUED")) {
+        return 2500;
+      }
+      return false;
+    },
+  });
+}
+
 export function useIncidentInvestigations(incidentId: number) {
   const currentTeamId = useAuthenticationStore((s) => s.currentTeamId);
   return useQuery({
@@ -153,13 +170,14 @@ export function useTriggerInvestigation(incidentId: number) {
     mutationFn: (userPrompt?: string) =>
       triggerInvestigation(currentTeamId || 1, incidentId, userPrompt),
     onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["teamInvestigations", currentTeamId] });
       queryClient.invalidateQueries({ queryKey: ["incidentInvestigations", currentTeamId, incidentId] });
       queryClient.invalidateQueries({ queryKey: ["incidents", currentTeamId] });
     },
   });
 }
 
-export function useApproveRemediation(incidentId: number) {
+export function useApproveRemediation(incidentId?: number) {
   const queryClient = useQueryClient();
   const currentTeamId = useAuthenticationStore((s) => s.currentTeamId);
 
@@ -167,13 +185,16 @@ export function useApproveRemediation(incidentId: number) {
     mutationFn: ({ investigationId, actionId }: { investigationId: number; actionId: number }) =>
       approveRemediation(currentTeamId || 1, investigationId, actionId),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["incidentInvestigations", currentTeamId, incidentId] });
+      queryClient.invalidateQueries({ queryKey: ["teamInvestigations", currentTeamId] });
+      if (incidentId) {
+        queryClient.invalidateQueries({ queryKey: ["incidentInvestigations", currentTeamId, incidentId] });
+      }
       queryClient.invalidateQueries({ queryKey: ["incidents", currentTeamId] });
     },
   });
 }
 
-export function useRejectRemediation(incidentId: number) {
+export function useRejectRemediation(incidentId?: number) {
   const queryClient = useQueryClient();
   const currentTeamId = useAuthenticationStore((s) => s.currentTeamId);
 
@@ -181,7 +202,10 @@ export function useRejectRemediation(incidentId: number) {
     mutationFn: ({ investigationId, actionId }: { investigationId: number; actionId: number }) =>
       rejectRemediation(currentTeamId || 1, investigationId, actionId),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["incidentInvestigations", currentTeamId, incidentId] });
+      queryClient.invalidateQueries({ queryKey: ["teamInvestigations", currentTeamId] });
+      if (incidentId) {
+        queryClient.invalidateQueries({ queryKey: ["incidentInvestigations", currentTeamId, incidentId] });
+      }
       queryClient.invalidateQueries({ queryKey: ["incidents", currentTeamId] });
     },
   });

@@ -122,6 +122,9 @@ const AlertRulesTab = lazy(
 const EscalationTab = lazy(
   () => import("../pages/Dashboard/Alerting/tabs/EscalationTab"),
 );
+const MonitoringAgentTriggersTab = lazy(
+  () => import("../pages/Dashboard/Alerting/tabs/MonitoringAgentTriggersTab"),
+);
 const AlertRuleCreatePage = lazy(
   () => import("../pages/Dashboard/Alerting/Create/AlertRuleCreatePage"),
 );
@@ -386,6 +389,14 @@ const Routes: FunctionComponent = () => {
                     element={
                       <RestrictedRoute minRole={Role.ADMIN}>
                         <EscalationTab />
+                      </RestrictedRoute>
+                    }
+                  />
+                  <Route
+                    path="agent-triggers"
+                    element={
+                      <RestrictedRoute minRole={Role.ADMIN}>
+                        <MonitoringAgentTriggersTab />
                       </RestrictedRoute>
                     }
                   />

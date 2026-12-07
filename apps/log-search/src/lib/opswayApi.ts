@@ -23,6 +23,57 @@ export interface OpswaySessionResult {
   error: string | null;
 }
 
+export interface LogSearchDataPlaneStatus {
+  mode: "managed_saas" | "byoc_tunnel";
+  connected: boolean;
+  status: string;
+  displayName?: string;
+  region?: string;
+  agentVersion?: string;
+  /** Non-empty Hub proxy base URL when BYOC tunnel mode is active; empty for direct Managed SaaS. */
+  apiBase: string;
+}
+
+export async function resolveLogSearchDataPlane(
+  teamId: number,
+): Promise<LogSearchDataPlaneStatus> {
+  const defaultManaged: LogSearchDataPlaneStatus = {
+    mode: "managed_saas",
+    connected: true,
+    status: "managed",
+    apiBase: "",
+  };
+  try {
+    const res = await fetch(
+      `${OPSWAY_API_URL}/v1/teams/${teamId}/data-planes/log_search`,
+      { credentials: "include" },
+    );
+    if (!res.ok) return defaultManaged;
+    const data = (await res.json()) as {
+      mode?: string;
+      connected?: boolean;
+      status?: string;
+      displayName?: string;
+      region?: string;
+      agentVersion?: string;
+    };
+    if (data.mode === "byoc_tunnel") {
+      return {
+        mode: "byoc_tunnel",
+        connected: Boolean(data.connected),
+        status: data.status || (data.connected ? "connected" : "disconnected"),
+        displayName: data.displayName,
+        region: data.region,
+        agentVersion: data.agentVersion,
+        apiBase: `${OPSWAY_API_URL}/v1/teams/${teamId}/data-planes/log_search/proxy`,
+      };
+    }
+    return defaultManaged;
+  } catch {
+    return defaultManaged;
+  }
+}
+
 let cachedProductToken: string | null = null;
 let cachedProductTokenTeamId: number | null = null;
 let cachedProductTokenExpiresAt = 0;

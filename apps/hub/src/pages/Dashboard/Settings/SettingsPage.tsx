@@ -7,6 +7,7 @@ const TABS: RouteTab[] = [
   { label: "General", path: "/settings/general" },
   { label: "Integrations", path: "/settings/integrations" },
   { label: "API Keys", path: "/settings/api-keys" },
+  { label: "Data Planes", path: "/settings/data-planes" },
 ];
 
 /** Team-wide workspace settings. The route is restricted to admins and owners. */
@@ -18,7 +19,7 @@ const SettingsPage: FunctionComponent = () => (
 
     <Container
       header="Settings"
-      description="Manage your workspace profile, webhook integrations, and API keys."
+      description="Manage your workspace profile, webhook integrations, API keys, and BYOC data planes."
     >
       <RouteTabs tabs={TABS} />
     </Container>

@@ -28,12 +28,14 @@ export type { OpswayQuotaBannerProps } from "./OpswayQuotaBanner";
 export {
   getHubAccountUrl,
   getHubBillingUrl,
+  getHubDataPlanesUrl,
   getHubLoginUrl,
   getHubSettingsUrl,
   getHubTeamUrl,
   getHubWorkspaceLinks,
   HUB_BASE_URL,
+  resolveProductDataPlane,
 } from "./hubLinks";
-export type { HubWorkspaceLink } from "./hubLinks";
+export type { HubWorkspaceLink, ProductDataPlaneRoute } from "./hubLinks";
 export { AgentInvestigationWidget } from "./AgentInvestigationWidget";
 export type { AgentInvestigationWidgetProps } from "./AgentInvestigationWidget";

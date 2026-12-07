@@ -61,8 +61,10 @@ import { RetentionPoliciesPanel } from "../components/RetentionPoliciesPanel";
 import { McpIngestionPanel } from "../components/McpIngestionPanel";
 import {
   OPSWAY_API_URL,
+  LogSearchDataPlaneStatus,
   OpswaySessionResult,
   getHubProductSessionToken,
+  resolveLogSearchDataPlane,
   resolveOpswaySession,
   setSelectedOpswayTeamId,
 } from "../lib/opswayApi";
@@ -135,6 +137,11 @@ export default function Home() {
   const [isSearching, setIsSearching] = useState(false);
   const [opswaySession, setOpswaySession] =
     useState<OpswaySessionResult | null>(null);
+  const [dataPlane, setDataPlane] = useState<LogSearchDataPlaneStatus | null>(
+    null,
+  );
+  const apiBaseRef = useRef<string>(API_BASE);
+  const isByocRef = useRef<boolean>(false);
   const [viewMode, setViewMode] = useState<LogSearchViewMode>(() => {
     if (typeof window === "undefined") return "logs";
     const v = new URLSearchParams(window.location.search).get("view");
@@ -278,10 +285,18 @@ export default function Home() {
     return "opsway_dev_session_token";
   };
 
+  const apiFetch = (path: string, init: RequestInit = {}) => {
+    const base = apiBaseRef.current;
+    return fetch(`${base}${path}`, {
+      ...init,
+      credentials: isByocRef.current ? "include" : init.credentials,
+    });
+  };
+
   const fetchSavedQueries = async () => {
     try {
       const token = await getEffectiveToken();
-      const res = await fetch(`${API_BASE}/v1/saved-queries`, {
+      const res = await apiFetch("/v1/saved-queries", {
         headers: { Authorization: `Bearer ${token}` },
       });
       if (res.ok) {
@@ -296,7 +311,7 @@ export default function Home() {
   const fetchServices = async () => {
     try {
       const token = await getEffectiveToken();
-      const res = await fetch(`${API_BASE}/v1/services`, {
+      const res = await apiFetch("/v1/services", {
         headers: { Authorization: `Bearer ${token}` },
       });
       if (res.ok) {
@@ -357,7 +372,7 @@ export default function Home() {
 
     try {
       const token = await getEffectiveToken();
-      const res = await fetch(`${API_BASE}/v1/saved-queries`, {
+      const res = await apiFetch("/v1/saved-queries", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -403,7 +418,7 @@ export default function Home() {
 
       // Fetch logs and histogram concurrently
       const [res, histRes] = await Promise.all([
-        fetch(`${API_BASE}/v1/query`, {
+        apiFetch("/v1/query", {
           method: "POST",
           headers: {
             "Content-Type": "application/json",
@@ -416,7 +431,7 @@ export default function Home() {
             limit: effLimit,
           }),
         }),
-        fetch(`${API_BASE}/v1/query/histogram`, {
+        apiFetch("/v1/query/histogram", {
           method: "POST",
           headers: {
             "Content-Type": "application/json",
@@ -624,8 +639,21 @@ export default function Home() {
     fetchSavedQueries();
     fetchServices();
     resolveOpswaySession()
-      .then((sess) => {
-        if (sess.authenticated) setOpswaySession(sess);
+      .then(async (sess) => {
+        if (sess.authenticated) {
+          setOpswaySession(sess);
+          if (sess.teamId) {
+            const dp = await resolveLogSearchDataPlane(sess.teamId);
+            setDataPlane(dp);
+            isByocRef.current = dp.mode === "byoc_tunnel";
+            apiBaseRef.current = dp.apiBase || API_BASE;
+            if (dp.mode === "byoc_tunnel") {
+              fetchSavedQueries();
+              fetchServices();
+              handleSearch(undefined, undefined, undefined);
+            }
+          }
+        }
       })
       .catch(() => {});
     return () => {
@@ -637,8 +665,19 @@ export default function Home() {
   const handleSelectTeam = (nextTeamId: number | string) => {
     setSelectedOpswayTeamId(nextTeamId);
     resolveOpswaySession()
-      .then((sess) => {
-        if (sess.authenticated) setOpswaySession(sess);
+      .then(async (sess) => {
+        if (sess.authenticated) {
+          setOpswaySession(sess);
+          if (sess.teamId) {
+            const dp = await resolveLogSearchDataPlane(sess.teamId);
+            setDataPlane(dp);
+            isByocRef.current = dp.mode === "byoc_tunnel";
+            apiBaseRef.current = dp.apiBase || API_BASE;
+            fetchSavedQueries();
+            fetchServices();
+            handleSearch();
+          }
+        }
       })
       .catch(() => {});
   };
@@ -1073,6 +1112,26 @@ export default function Home() {
               }}
             >
               <div className="space-y-3">
+                {dataPlane?.mode === "byoc_tunnel" && (
+                  <Alert
+                    severity={dataPlane.connected ? "info" : "warning"}
+                    sx={{ borderRadius: "10px", py: 0.5 }}
+                    action={
+                      <Button
+                        size="small"
+                        color="inherit"
+                        component="a"
+                        href="https://my.opsway.eu/settings/data-planes"
+                      >
+                        Manage Data Plane
+                      </Button>
+                    }
+                  >
+                    {dataPlane.connected
+                      ? `BYOC Data Plane Connected (${dataPlane.displayName || dataPlane.region || "Private VPC"}) — queries route live via outbound opsway-relay reverse tunnel.`
+                      : "BYOC Data Plane Disconnected — verify opsway-relay is running in your cluster."}
+                  </Alert>
+                )}
                 {agentNotice && (
                   <Alert
                     severity={agentNotice.severity}

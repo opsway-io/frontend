@@ -15,10 +15,38 @@ interface SnippetCard {
 
 const SNIPPETS: SnippetCard[] = [
   {
+    id: "helm-shipper",
+    title: "Model 1 (Managed SaaS): Kubernetes Log Shipper Helm Chart",
+    subtitle:
+      "Recommended for Free & Pro teams. Deploys only a lightweight Vector (or OTel Collector) DaemonSet in your cluster with gzip compression & edge PII redaction — no databases to manage.",
+    code: `# Install lightweight Vector shipper (gzip + edge PII redaction enabled by default):
+helm install opsway-log-shipper ./deploy/helm/opsway-log-shipper \\
+  --namespace opsway-system --create-namespace \\
+  --set auth.apiKey="opsway_<YOUR_API_KEY>"
+
+# Or switch to OpenTelemetry Collector:
+# --set collector=otel`,
+  },
+  {
+    id: "helm-byoc",
+    title: "Model 2 (Enterprise BYOC): Self-Hosted Data Plane + Outbound Reverse Tunnel",
+    subtitle:
+      "Zero data egress, zero inbound firewall ports. Runs Log Search + Milvus + Vector inside your own cluster and connects outbound via opsway-relay to Opsway Hub (UI + Unified MCP).",
+    code: `# 1. Enable BYOC Reverse Tunnel in Opsway Hub -> Settings -> Data Planes
+#    (https://my.opsway.eu/settings/data-planes) and copy your opsway_dp_... token.
+# 2. Deploy the BYOC data plane chart in your cluster:
+helm install opsway-log-search ./deploy/helm/log-search \\
+  --namespace opsway-log-search --create-namespace \\
+  --set relay.enabled=true \\
+  --set relay.token="opsway_dp_<YOUR_RELAY_TOKEN>" \\
+  --set relay.region="eu-central-1" \\
+  --set localCollector.tenantId="team_<YOUR_TEAM_ID>"`,
+  },
+  {
     id: "mcp",
     title: "Claude Desktop / Cursor / Windsurf MCP Server",
     subtitle:
-      "Connect AI assistants directly to Log Search (search_logs, semantic_search, get_error_summary, get_log_context, tail_recent_logs) or the Unified Opsway Suite MCP.",
+      "Connect AI assistants directly to Log Search (search_logs, semantic_search, get_error_summary, get_log_context, tail_recent_logs) or the Unified Opsway Suite MCP (auto-routes to BYOC if enabled).",
     code: `{
   "mcpServers": {
     "opsway-logs": {
@@ -38,9 +66,9 @@ const SNIPPETS: SnippetCard[] = [
   },
   {
     id: "http",
-    title: "Direct HTTP JSON Ingestion (/v1/logs)",
+    title: "Direct HTTP JSON / NDJSON Ingestion (/v1/logs)",
     subtitle:
-      "Ship single events or JSON arrays from any application, serverless worker, or CI pipeline using an API key with 'ingest' or 'all' scope.",
+      "Ship single events, JSON arrays, or newline-delimited JSON (optional Content-Encoding: gzip) from any application, serverless worker, or CI pipeline.",
     code: `curl -X POST "https://logs.opsway.eu/v1/logs" \\
   -H "Content-Type: application/json" \\
   -H "Authorization: Bearer opsway_<YOUR_API_KEY>" \\
@@ -59,23 +87,25 @@ const SNIPPETS: SnippetCard[] = [
     id: "otlp",
     title: "OpenTelemetry Collector & SDKs (OTLP/HTTP)",
     subtitle:
-      "Native OpenTelemetry Logs endpoint accepting standard ExportLogsServiceRequest JSON payloads.",
+      "Native OpenTelemetry Logs endpoint accepting standard ExportLogsServiceRequest JSON payloads (with gzip compression).",
     code: `# Environment variables for OpenTelemetry SDKs / Collector:
 export OTEL_EXPORTER_OTLP_LOGS_ENDPOINT="https://logs.opsway.eu/v1/otlp/v1/logs"
 export OTEL_EXPORTER_OTLP_LOGS_HEADERS="Authorization=Bearer opsway_<YOUR_API_KEY>"
-export OTEL_EXPORTER_OTLP_LOGS_PROTOCOL="http/json"`,
+export OTEL_EXPORTER_OTLP_LOGS_PROTOCOL="http/json"
+export OTEL_EXPORTER_OTLP_LOGS_COMPRESSION="gzip"`,
   },
   {
     id: "vector",
     title: "Vector Shipper (vector.toml)",
     subtitle:
-      "Stream Kubernetes pod logs, systemd journals, or Docker stdout into Opsway Log Search with batching and compression.",
+      "Stream Kubernetes pod logs, systemd journals, or Docker stdout into Opsway Log Search with NDJSON batching and gzip compression.",
     code: `[sinks.opsway_logs]
 type = "http"
 inputs = ["kubernetes_logs"]
 uri = "https://logs.opsway.eu/v1/logs"
 encoding.codec = "json"
 framing.method = "newline_delimited"
+compression = "gzip"
 auth.strategy = "bearer"
 auth.token = "opsway_<YOUR_API_KEY>"`,
   },

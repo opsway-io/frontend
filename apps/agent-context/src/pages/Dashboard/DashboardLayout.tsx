@@ -1,12 +1,11 @@
 import { Box, Drawer, Skeleton, styled } from "@mui/joy";
-import { OpswayAppId, OpswayTopBar } from "@opsway/shell";
+import { OpswayAppId, OpswayTopBar, useOpswaySession } from "@opsway/shell";
 import { FunctionComponent, Suspense, useState } from "react";
 import { Outlet, useLocation, useNavigate } from "react-router-dom";
 import Container from "../../components/Container/Container";
 import DelayedVisibility from "../../components/DelayedVisibility/DelayedVisibility";
 import QuotaBanner from "../../components/QuotaBanner/QuotaBanner";
 import Sidebar from "../../components/Sidebar/Sidebar";
-import ENV from "../../env";
 import useAuthenticationStore from "../../hooks/authentication.store";
 import { usePlatformProducts } from "../../hooks/platform.query";
 import { useCurrentTeam } from "../../hooks/team.query";
@@ -85,6 +84,7 @@ const DashboardLayout: FunctionComponent = () => {
   const location = useLocation();
   const navigate = useNavigate();
   const authentication = useAuthenticationStore();
+  const session = useOpswaySession();
   const { data: user } = useCurrentUser();
   const { data: team } = useCurrentTeam();
   const { data: userTeams } = useUserTeams(authentication.currentUserId);
@@ -142,12 +142,7 @@ const DashboardLayout: FunctionComponent = () => {
   const handleSelectTeam = (teamId: number | string) => {
     const numericId = Number(teamId);
     authentication.setCurrentTeamID(numericId);
-    fetch(`${ENV.API_BASE_URL || "https://api.opsway.eu"}/v1/auth/active-team`, {
-      method: "POST",
-      credentials: "include",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ teamId: numericId }),
-    }).catch(() => {});
+    void session.switchTeam(numericId);
     navigate(homeHref, { replace: true });
   };
 
@@ -170,7 +165,9 @@ const DashboardLayout: FunctionComponent = () => {
         onSelectTeam={handleSelectTeam}
         onCreateTeam={() => navigate("/login/team/register")}
         onAccountSettings={() => navigate("/account")}
-        onLogout={() => authentication.logOut()}
+        onLogout={() => {
+          void session.signOut();
+        }}
         onOpenMobileMenu={() => setOpenedOnPath(location.pathname)}
         enabledApps={enabledApps}
       />

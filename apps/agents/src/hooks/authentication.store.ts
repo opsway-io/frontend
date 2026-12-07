@@ -1,3 +1,4 @@
+import { getHubLoginUrl } from "@opsway/shell";
 import { AxiosError } from "axios";
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
@@ -88,10 +89,7 @@ const useAuthenticationStore = create<
         set(initialState);
 
         if (!window.location.pathname.startsWith("/login")) {
-          const returnTo = encodeURIComponent(
-            window.location.pathname + window.location.search,
-          );
-          window.location.href = `/login?returnTo=${returnTo}`;
+          window.location.replace(getHubLoginUrl(window.location.href));
         }
       },
 

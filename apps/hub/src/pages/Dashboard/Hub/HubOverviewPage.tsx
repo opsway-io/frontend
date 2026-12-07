@@ -456,7 +456,7 @@ export const HubOverviewPage: FunctionComponent = () => {
                             Autonomous Agents
                           </Typography>
                           <Typography level="body-xs" textColor="text.tertiary">
-                            my.opsway.eu/agents
+                            agents.opsway.eu
                           </Typography>
                         </Box>
                       </Stack>
@@ -477,8 +477,8 @@ export const HubOverviewPage: FunctionComponent = () => {
                   </Box>
                   <Stack spacing={1}>
                     <Button
-                      component={Link}
-                      to="/agents"
+                      component="a"
+                      href="https://agents.opsway.eu"
                       variant="solid"
                       endDecorator={<IoArrowForward />}
                       fullWidth
@@ -490,8 +490,8 @@ export const HubOverviewPage: FunctionComponent = () => {
                       Manage Agents
                     </Button>
                     <Button
-                      component={Link}
-                      to="/agents?tab=gateway"
+                      component="a"
+                      href="https://agents.opsway.eu/?tab=gateway"
                       variant="outlined"
                       color="neutral"
                       size="sm"

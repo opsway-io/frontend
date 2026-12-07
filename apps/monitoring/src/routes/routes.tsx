@@ -164,7 +164,13 @@ const Routes: FunctionComponent = () => {
         {/* Hub-owned Auth & Organisation redirects (preserve legacy bookmarks) */}
         <Route
           path="login/*"
-          element={<ExternalRedirect to={getHubLoginUrl()} />}
+          element={
+            <ExternalRedirect
+              to={getHubLoginUrl(
+                typeof window !== "undefined" ? window.location.origin : undefined,
+              )}
+            />
+          }
         />
         <Route
           path="billing/*"

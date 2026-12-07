@@ -1,5 +1,6 @@
-import { FunctionComponent, ReactNode } from "react";
+import { FunctionComponent, ReactNode, useEffect } from "react";
 import { Navigate, Outlet, useLocation } from "react-router-dom";
+import { getHubLoginUrl, HUB_BASE_URL } from "@opsway/shell";
 import { ProductSlug } from "../api/endpoints/platform";
 import { Role } from "../components/Restrict";
 import useAuthenticationStore from "../hooks/authentication.store";
@@ -58,6 +59,13 @@ const RestrictedRoute: FunctionComponent<RestrictedRouteProps> = (props) => {
   return null;
 };
 
+const HubRedirect: FunctionComponent<{ to: string }> = ({ to }) => {
+  useEffect(() => {
+    window.location.replace(to);
+  }, [to]);
+  return null;
+};
+
 const AuthenticatedRoute: FunctionComponent<{ children?: ReactNode }> = ({
   children,
 }) => {
@@ -65,16 +73,15 @@ const AuthenticatedRoute: FunctionComponent<{ children?: ReactNode }> = ({
   const location = useLocation();
 
   if (!authentication.isAuthenticated()) {
-    const returnTo = encodeURIComponent(location.pathname + location.search);
-    return <Navigate to={`/login?returnTo=${returnTo}`} replace />;
+    return <HubRedirect to={getHubLoginUrl(window.location.href)} />;
   }
 
-  // Without a selected team only the team select / create screens are allowed.
+  // Without a selected team redirect to Hub team selection.
   if (
     !authentication.currentTeamId &&
     !location.pathname.startsWith("/login/team")
   ) {
-    return <Navigate to="/login/team/select" replace />;
+    return <HubRedirect to={`${HUB_BASE_URL}/login/team/select`} />;
   }
 
   return renderAllowed(children);

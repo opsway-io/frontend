@@ -1,4 +1,4 @@
-import { FunctionComponent, ReactNode } from "react";
+import { FunctionComponent, ReactNode, useEffect } from "react";
 import { Navigate, Outlet, useLocation } from "react-router-dom";
 import { ProductSlug } from "../api/endpoints/platform";
 import { Role } from "../components/Restrict";
@@ -80,6 +80,35 @@ const AuthenticatedRoute: FunctionComponent<{ children?: ReactNode }> = ({
   return renderAllowed(children);
 };
 
+function isAllowedExternalReturnTo(target: string): boolean {
+  try {
+    const parsed = new URL(target);
+    if (
+      parsed.protocol === "https:" &&
+      (parsed.hostname === "opsway.eu" ||
+        parsed.hostname.endsWith(".opsway.eu"))
+    ) {
+      return !parsed.pathname.startsWith("/login");
+    }
+    if (
+      parsed.protocol === "http:" &&
+      (parsed.hostname === "localhost" || parsed.hostname === "127.0.0.1")
+    ) {
+      return !parsed.pathname.startsWith("/login");
+    }
+    return false;
+  } catch {
+    return false;
+  }
+}
+
+const ExternalReturnRedirect: FunctionComponent<{ to: string }> = ({ to }) => {
+  useEffect(() => {
+    window.location.replace(to);
+  }, [to]);
+  return null;
+};
+
 const UnauthenticatedRoute: FunctionComponent<{ children?: ReactNode }> = ({
   children,
 }) => {
@@ -88,7 +117,14 @@ const UnauthenticatedRoute: FunctionComponent<{ children?: ReactNode }> = ({
 
   if (authentication.isAuthenticated()) {
     const returnTo = new URLSearchParams(location.search).get("returnTo");
-    return <Navigate to={returnTo || "/"} replace />;
+    if (returnTo && isAllowedExternalReturnTo(returnTo)) {
+      return <ExternalReturnRedirect to={returnTo} />;
+    }
+    const safeInternal =
+      returnTo && returnTo.startsWith("/") && !returnTo.startsWith("//")
+        ? returnTo
+        : "/";
+    return <Navigate to={safeInternal} replace />;
   }
 
   return renderAllowed(children);

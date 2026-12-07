@@ -59,7 +59,7 @@ const productLinks: ProductLink[] = [
   {
     title: "Autonomous AI Agents",
     description: "Root-cause investigation & 1-click remediation",
-    url: "https://my.opsway.eu/agents",
+    url: "https://agents.opsway.eu",
     icon: <PiSparkleFill />,
   },
   {

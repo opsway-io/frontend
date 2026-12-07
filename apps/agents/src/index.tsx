@@ -8,8 +8,11 @@ import { getQueryClient } from "./hooks/queryClient";
 import { Helmet } from "react-helmet";
 import { SnackbarProvider } from "./components/Snackbar/SnackbarProvider";
 import Routes from "./routes/routes";
-import { installInterceptors } from "./api/installInterceptors";
+import { OpswaySessionProvider } from "@opsway/shell";
 import { JoyTheme } from "@opsway/ui";
+import { installInterceptors } from "./api/installInterceptors";
+import { getHubApiUrl } from "./api/client";
+import HubSessionBridge from "./components/HubSessionBridge";
 
 installInterceptors();
 
@@ -40,7 +43,11 @@ root.render(
               backgroundColor: "background.body",
             }}
           >
-            <Routes />
+            <OpswaySessionProvider hubApiUrl={getHubApiUrl()} product="managed_agent">
+              <HubSessionBridge>
+                <Routes />
+              </HubSessionBridge>
+            </OpswaySessionProvider>
           </Box>
         </SnackbarProvider>
       </CssVarsProvider>

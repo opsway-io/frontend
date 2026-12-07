@@ -51,7 +51,16 @@ const Routes: FunctionComponent = () => {
         </Route>
 
         {/* Hub-owned Auth & Organisation redirects */}
-        <Route path="login/*" element={<ExternalRedirect to={getHubLoginUrl()} />} />
+        <Route
+          path="login/*"
+          element={
+            <ExternalRedirect
+              to={getHubLoginUrl(
+                typeof window !== "undefined" ? window.location.origin : undefined,
+              )}
+            />
+          }
+        />
         <Route path="billing/*" element={<ExternalRedirect to={getHubBillingUrl("pantomath")} />} />
         <Route path="team/*" element={<ExternalRedirect to={getHubTeamUrl()} />} />
         <Route path="settings/billing" element={<ExternalRedirect to={getHubBillingUrl("pantomath")} />} />

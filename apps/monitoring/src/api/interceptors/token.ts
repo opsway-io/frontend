@@ -3,6 +3,7 @@ import useAuthenticationStore, {
   AuthenticationState,
   AuthenticationActions,
 } from "../../hooks/authentication.store";
+import { getProductToken, refreshProductSession } from "../client";
 
 /** Retries a 401 request once after refreshing the session cookies. */
 export function installTokenRefreshInterceptor(inst: AxiosInstance) {
@@ -22,6 +23,10 @@ export function installTokenRefreshInterceptor(inst: AxiosInstance) {
 
         try {
           await refreshTokens(inst, authStore);
+          const freshToken = await getProductToken();
+          if (freshToken && originalRequest.headers?.Authorization) {
+            originalRequest.headers.Authorization = `Bearer ${freshToken}`;
+          }
           return inst(originalRequest);
         } catch (refreshError) {
           return Promise.reject(refreshError);
@@ -51,6 +56,7 @@ async function refreshTokens(
   try {
     isRefreshing = true;
     await authStore.refreshTokens();
+    await refreshProductSession();
     onTokenRefreshed(false);
   } catch (error) {
     authStore.logOut();

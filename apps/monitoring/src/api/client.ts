@@ -32,56 +32,21 @@ export async function refreshProductSession(): Promise<void> {
  * Returns true when the requested API path is served by the Opsway Hub API
  * (https://api.opsway.eu) rather than the standalone Monitoring API
  * (https://monitoring.opsway.eu).
+ *
+ * Currently the standalone Monitoring API owns `/v1/teams/:teamId/settings`
+ * (plus `/mcp` and `/v1/internal/*`), while the rich monitoring CRUD &
+ * ClickHouse-backed stats/incidents/alerting/status-pages endpoints are served
+ * by `HUB_API_URL`.
  */
-export function isHubRoute(url?: string, method?: string): boolean {
+export function isHubRoute(url?: string): boolean {
   if (!url) return false;
   const cleanPath = url.split("?")[0];
-  const upperMethod = (method || "GET").toUpperCase();
 
-  if (
-    cleanPath.startsWith("/v1/auth") ||
-    cleanPath.startsWith("/v1/users") ||
-    cleanPath.startsWith("/v1/platform") ||
-    cleanPath.startsWith("/v1/prober")
-  ) {
-    return true;
+  if (/^\/v1\/teams\/[^/]+\/settings(\/|$)/.test(cleanPath)) {
+    return false;
   }
 
-  // Exact team metadata endpoint: /v1/teams/:id
-  if (/^\/v1\/teams\/[^/]+\/?$/.test(cleanPath)) {
-    return true;
-  }
-
-  // Hub-owned team control-plane sub-routes
-  if (
-    /^\/v1\/teams\/[^/]+\/(usage|users|service-catalog|billing|invitations|apikeys|integrations|notifications|alerting|changelogs)(\/|$)/.test(
-      cleanPath,
-    )
-  ) {
-    return true;
-  }
-
-  // Monitor sub-endpoints still served by Hub backend
-  if (
-    /^\/v1\/teams\/[^/]+\/monitors\/(incidents|bulk)(\/|$)/.test(cleanPath) ||
-    /^\/v1\/teams\/[^/]+\/monitors\/[^/]+\/(checks|metrics|state)(\/|$)/.test(
-      cleanPath,
-    )
-  ) {
-    return true;
-  }
-
-  // Write mutations for status-pages, maintenance, heartbeats are still on Hub backend
-  if (
-    upperMethod !== "GET" &&
-    /^\/v1\/teams\/[^/]+\/(status-pages|maintenance|heartbeats)(\/|$)/.test(
-      cleanPath,
-    )
-  ) {
-    return true;
-  }
-
-  return false;
+  return true;
 }
 
 /**
@@ -98,7 +63,7 @@ client.interceptors.request.use(async (config) => {
   const hubBase = getHubApiUrl();
   const productBase = (env.API_BASE_URL || "").replace(/\/+$/, "");
 
-  if (isHubRoute(config.url, config.method)) {
+  if (isHubRoute(config.url)) {
     config.baseURL = hubBase;
     config.withCredentials = true;
     return config;

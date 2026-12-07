@@ -66,7 +66,7 @@ const MonitorsPage: FunctionComponent = () => {
         secondaryActions={
           isAdmin
             ? [
-                data?.monitors.length !== 0 && (
+                (data?.monitors?.length ?? 0) !== 0 && (
                   <Button
                     key="create"
                     startDecorator={<IoAdd />}
@@ -132,7 +132,7 @@ const MonitorsPage: FunctionComponent = () => {
             </Stack>
 
             <Card sx={{ p: 0, gap: 0, overflow: "hidden" }}>
-              <MonitorsDataGrid monitors={data?.monitors} pageSize={0} />
+              <MonitorsDataGrid monitors={data?.monitors ?? []} pageSize={0} />
             </Card>
 
             {pageCount > 1 && (

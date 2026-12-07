@@ -1,11 +1,17 @@
 import { Box, Drawer, Skeleton, styled } from "@mui/joy";
-import { OpswayAppId, OpswayTopBar, useOpswaySession } from "@opsway/shell";
+import {
+  HUB_BASE_URL,
+  OpswayAppId,
+  OpswayQuotaBanner,
+  OpswayTopBar,
+  useOpswaySession,
+} from "@opsway/shell";
 import { FunctionComponent, Suspense, useState } from "react";
 import { Outlet, useLocation, useNavigate } from "react-router-dom";
 import Container from "../../components/Container/Container";
 import DelayedVisibility from "../../components/DelayedVisibility/DelayedVisibility";
-import QuotaBanner from "../../components/QuotaBanner/QuotaBanner";
 import Sidebar from "../../components/Sidebar/Sidebar";
+import env from "../../env";
 import useAuthenticationStore from "../../hooks/authentication.store";
 import { usePlatformProducts } from "../../hooks/platform.query";
 import { useCurrentTeam } from "../../hooks/team.query";
@@ -70,15 +76,6 @@ const PageSkeleton: FunctionComponent = () => (
   </DelayedVisibility>
 );
 
-const isMonitoringHost =
-  typeof window !== "undefined" &&
-  window.location.hostname.startsWith("monitoring");
-
-const isAgentContextHost =
-  typeof window !== "undefined" &&
-  (window.location.hostname.startsWith("agent-context") ||
-    window.location.hostname.startsWith("pantomath"));
-
 /** Authenticated app shell: global OpswayTopBar, standalone sidebar rail, and routed page. */
 const DashboardLayout: FunctionComponent = () => {
   const location = useLocation();
@@ -112,29 +109,6 @@ const DashboardLayout: FunctionComponent = () => {
   const [openedOnPath, setOpenedOnPath] = useState<string | null>(null);
   const mobileDrawerOpen = openedOnPath === location.pathname;
 
-  const isMonitoringContext =
-    isMonitoringHost ||
-    (typeof window !== "undefined" &&
-      !window.location.hostname.startsWith("my") &&
-      (location.pathname.startsWith("/monitors") ||
-        location.pathname.startsWith("/alerting") ||
-        location.pathname.startsWith("/incidents") ||
-        location.pathname.startsWith("/maintenance") ||
-        location.pathname.startsWith("/status-pages") ||
-        location.pathname.startsWith("/reports") ||
-        location.pathname === "/info/monitoring"));
-
-  const isAgentContextContext =
-    isAgentContextHost ||
-    location.pathname.startsWith("/agent-context") ||
-    location.pathname.startsWith("/pantomath") ||
-    (typeof window !== "undefined" &&
-      !window.location.hostname.startsWith("my") &&
-      (location.pathname === "/products" ||
-        location.pathname === "/mcp" ||
-        location.pathname === "/info/agent-context" ||
-        location.pathname === "/info/pantomath"));
-
   const currentApp: OpswayAppId = "monitoring";
   const guideHref = "/info";
   const homeHref = "/monitors";
@@ -163,7 +137,9 @@ const DashboardLayout: FunctionComponent = () => {
         }))}
         currentTeamId={authentication.currentTeamId}
         onSelectTeam={handleSelectTeam}
-        onCreateTeam={() => navigate("/login/team/register")}
+        onCreateTeam={() => {
+          window.location.assign(`${HUB_BASE_URL}/login/team/register`);
+        }}
         onAccountSettings={() => navigate("/account")}
         onLogout={() => {
           void session.signOut();
@@ -195,7 +171,11 @@ const DashboardLayout: FunctionComponent = () => {
         </div>
       </Drawer>
 
-      <QuotaBanner />
+      <OpswayQuotaBanner
+        product="monitoring"
+        teamId={authentication.currentTeamId}
+        hubApiUrl={env.HUB_API_URL || "https://api.opsway.eu"}
+      />
 
       <Body>
         <Navigation>

@@ -25,7 +25,7 @@ const IncidentsPage: FunctionComponent = () => {
     const pendingAck = resolved.filter(isUnacknowledgedAutoResolved);
     const archived = resolved.filter((inc) => !isUnacknowledgedAutoResolved(inc));
 
-    const combinedActive = [...open, ...pendingAck].sort(
+    const combinedActive = [...open, ...pendingAck].toSorted(
       (a, b) =>
         new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
     );

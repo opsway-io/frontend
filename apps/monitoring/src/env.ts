@@ -25,7 +25,7 @@ const covertToType = (value: any) => {
     return null;
   }
 
-  if (!isNaN(value)) {
+  if (typeof value === "string" && value.trim() !== "" && !isNaN(Number(value))) {
     return Number(value);
   }
 

@@ -4,9 +4,27 @@ import client from "../../client";
   Shared
 */
 
+export type MonitorRequestMethod =
+  | "GET"
+  | "POST"
+  | "PUT"
+  | "DELETE"
+  | "HEAD"
+  | "OPTIONS"
+  | "PATCH"
+  | "TCP"
+  | "ICMP"
+  | "DNS"
+  | "POSTGRES"
+  | "MYSQL"
+  | "REDIS"
+  | "BROWSER"
+  | "WEBSOCKET"
+  | "UDP";
+
 interface MonitorStep {
   name: string;
-  method: "GET" | "POST" | "PUT" | "DELETE" | "HEAD" | "OPTIONS" | "PATCH";
+  method: MonitorRequestMethod;
   url: string;
   headers?: {
     key: string;

@@ -10,7 +10,7 @@ import {
   Typography,
 } from "@mui/joy";
 import { FunctionComponent, useEffect } from "react";
-import { Controller, useForm } from "react-hook-form";
+import { Controller, useForm, useWatch } from "react-hook-form";
 import { useCreateReport } from "../../../../hooks/reports.query";
 import {
   IPostReportRequest,
@@ -53,7 +53,7 @@ const GenerateReportDialog: FunctionComponent<GenerateReportDialogProps> = ({
 }) => {
   const { mutateAsync: createReport, isPending: isLoading } = useCreateReport();
 
-  const { control, handleSubmit, reset, watch } = useForm<IPostReportRequest>({
+  const { control, handleSubmit, reset } = useForm<IPostReportRequest>({
     defaultValues: defaultValues(defaultReportType),
   });
 
@@ -63,8 +63,8 @@ const GenerateReportDialog: FunctionComponent<GenerateReportDialogProps> = ({
     }
   }, [open, defaultReportType, reset]);
 
-  const selectedReportType = watch("reportType");
-  const selectedSections = watch("sections") ?? [];
+  const selectedReportType = useWatch({ control, name: "reportType" });
+  const selectedSections = useWatch({ control, name: "sections" }) ?? [];
 
   // The type is fixed when picked from a specific (non uptime) report card.
   const canChangeType =

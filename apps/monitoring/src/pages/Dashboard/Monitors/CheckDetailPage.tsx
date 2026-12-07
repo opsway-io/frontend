@@ -11,7 +11,7 @@ import { nanosecondsToMilliseconds } from "./models/checkPhases";
 const CheckDetailPage: FunctionComponent = () => {
   const params = useParams();
   const monitorId = Number(params.monitorId) || 0;
-  const checkId = Number(params.checkId) || 0;
+  const checkId = params.checkId || "";
 
   const {
     data: check,

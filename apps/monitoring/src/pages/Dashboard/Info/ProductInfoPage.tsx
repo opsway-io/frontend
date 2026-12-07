@@ -4,7 +4,6 @@ import {
   Card,
   CardContent,
   Chip,
-  Divider,
   Grid,
   Stack,
   Tab,
@@ -15,7 +14,6 @@ import {
 } from "@mui/joy";
 import { FunctionComponent, ReactNode, useState } from "react";
 import { Helmet } from "react-helmet";
-import { GoBrowser } from "react-icons/go";
 import {
   IoAppsOutline,
   IoArrowForward,
@@ -26,7 +24,6 @@ import {
   IoFlashOutline,
   IoGitNetworkOutline,
   IoHardwareChipOutline,
-  IoHelpBuoyOutline,
   IoLayersOutline,
   IoLockOpenOutline,
   IoLogInOutline,
@@ -38,6 +35,7 @@ import {
 } from "react-icons/io5";
 import { PiFireSimpleBold, PiTerminalWindowBold } from "react-icons/pi";
 import { Link, useNavigate, useParams } from "react-router-dom";
+import { OpswayTopBar } from "@opsway/shell";
 import { enqueueSnackbar } from "notistack";
 import Container from "../../../components/Container/Container";
 import useAuthenticationStore from "../../../hooks/authentication.store";
@@ -241,10 +239,9 @@ set -euo pipefail
 # 1. Run your backup or batch job
 pg_dump "$DATABASE_URL" | gzip > /backups/db-$(date +%F).sql.gz
 
-# 2. Ping Opsway Heartbeat endpoint only if the job succeeded
+# 2. Ping Opsway Heartbeat endpoint only if the job succeeded (no auth required)
 curl -fsS -m 10 --retry 3 \\
-  -X POST "https://api.opsway.eu/v1/heartbeats/<YOUR_HEARTBEAT_ID>/ping" \\
-  -H "Authorization: Bearer <YOUR_OPSWAY_API_KEY>"`,
+  -X POST "https://monitoring.opsway.eu/v1/teams/<YOUR_TEAM_ID>/heartbeats/<YOUR_HEARTBEAT_ID>/ping"`,
   },
 
   logs: {
@@ -1320,190 +1317,6 @@ export const ProductInfoContent: FunctionComponent<{
               </Table>
             </Box>
           </Card>
-
-          {/* Step-by-Step How to Use Guide */}
-          <Box>
-            <Stack direction="row" spacing={1} alignItems="center" sx={{ mb: 1.5 }}>
-              <IoBookOutline size={20} color={product.accentColor} />
-              <Typography level="title-lg" sx={{ fontWeight: 700 }}>
-                How to Use {product.name}: Step-by-Step Workflow
-              </Typography>
-            </Stack>
-
-            <Grid container spacing={2}>
-              {product.loggedInHowToSteps.map((st) => (
-                <Grid key={st.step} xs={12} md={6}>
-                  <Card
-                    variant="outlined"
-                    sx={{
-                      bgcolor: "background.surface",
-                      height: "100%",
-                      display: "flex",
-                      flexDirection: "column",
-                      justifyContent: "space-between",
-                      p: 2.5,
-                    }}
-                  >
-                    <Box>
-                      <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: 1 }}>
-                        <Chip
-                          size="sm"
-                          variant="soft"
-                          sx={{ bgcolor: product.softBg, color: product.accentColor, fontWeight: 700 }}
-                        >
-                          {st.step}
-                        </Chip>
-                      </Stack>
-                      <Typography level="title-md" sx={{ fontWeight: 700, mb: 1 }}>
-                        {st.title}
-                      </Typography>
-                      <Typography level="body-sm" textColor="text.secondary" sx={{ mb: 2, lineHeight: 1.6 }}>
-                        {st.description}
-                      </Typography>
-                    </Box>
-
-                    <Stack spacing={1.5}>
-                      <Box
-                        sx={{
-                          p: 1.5,
-                          borderRadius: "sm",
-                          bgcolor: "background.level1",
-                          borderLeft: `3px solid ${product.accentColor}`,
-                        }}
-                      >
-                        <Typography level="body-xs" textColor="text.secondary">
-                          <strong>Best Practice:</strong> {st.proTip}
-                        </Typography>
-                      </Box>
-
-                      {st.ctaLabel && st.ctaUrl && (
-                        <Box>
-                          {(() => {
-                            const target = resolveProductActionTarget(
-                              st.ctaUrl,
-                              st.external,
-                              product.id,
-                            );
-                            return target.isExternal ? (
-                              <Button
-                                component="a"
-                                href={target.href}
-                                size="sm"
-                                variant="outlined"
-                                color="neutral"
-                                endDecorator={<IoArrowForward />}
-                              >
-                                {st.ctaLabel}
-                              </Button>
-                            ) : (
-                              <Button
-                                component={Link}
-                                to={target.href}
-                                size="sm"
-                                variant="outlined"
-                                color="neutral"
-                                endDecorator={<IoArrowForward />}
-                              >
-                                {st.ctaLabel}
-                              </Button>
-                            );
-                          })()}
-                        </Box>
-                      )}
-                    </Stack>
-                  </Card>
-                </Grid>
-              ))}
-            </Grid>
-          </Box>
-
-          {/* Copyable Integration & CLI / Query Reference */}
-          <Card variant="outlined" sx={{ bgcolor: "background.surface", p: 3 }}>
-            <Stack
-              direction={{ xs: "column", sm: "row" }}
-              justifyContent="space-between"
-              alignItems={{ xs: "flex-start", sm: "center" }}
-              spacing={1}
-              sx={{ mb: 1.5 }}
-            >
-              <Box>
-                <Stack direction="row" spacing={1} alignItems="center">
-                  <IoCodeSlashOutline size={20} color={product.accentColor} />
-                  <Typography level="title-md" sx={{ fontWeight: 700 }}>
-                    {product.codeExampleTitle}
-                  </Typography>
-                </Stack>
-                <Typography level="body-xs" textColor="text.tertiary" sx={{ mt: 0.5 }}>
-                  {product.codeExampleDescription}
-                </Typography>
-              </Box>
-              <Button
-                size="sm"
-                variant="outlined"
-                color="neutral"
-                startDecorator={<IoCopyOutline />}
-                onClick={handleCopySnippet}
-              >
-                Copy Snippet
-              </Button>
-            </Stack>
-            <PreformattedBlock monospace>{product.codeExample}</PreformattedBlock>
-          </Card>
-
-          {/* End-to-End Cross-Product Incident Lifecycle */}
-          <Card variant="outlined" sx={{ bgcolor: "background.surface", p: 3 }}>
-            <Stack direction="row" spacing={1} alignItems="center" sx={{ mb: 1 }}>
-              <PiFireSimpleBold size={20} color="#cb4f4f" />
-              <Typography level="title-md" sx={{ fontWeight: 700 }}>
-                How All Opsway Products Work Together During an Outage
-              </Typography>
-            </Stack>
-            <Typography level="body-xs" textColor="text.secondary" sx={{ mb: 2 }}>
-              While each product operates independently, combining them creates a closed-loop self-healing workflow:
-            </Typography>
-            <Grid container spacing={2}>
-              <Grid xs={12} sm={6} md={3}>
-                <Box sx={{ p: 2, borderRadius: "md", bgcolor: "background.level1", height: "100%" }}>
-                  <Chip size="sm" variant="soft" color="success" sx={{ mb: 1 }}>
-                    1. Detect (Monitoring)
-                  </Chip>
-                  <Typography level="body-xs" textColor="text.secondary">
-                    Multi-region probes or Forecaster IsolationForest models detect downtime or latency spikes and open an Incident.
-                  </Typography>
-                </Box>
-              </Grid>
-              <Grid xs={12} sm={6} md={3}>
-                <Box sx={{ p: 2, borderRadius: "md", bgcolor: "background.level1", height: "100%" }}>
-                  <Chip size="sm" variant="soft" color="primary" sx={{ mb: 1 }}>
-                    2. Map (Service Catalog)
-                  </Chip>
-                  <Typography level="body-xs" textColor="text.secondary">
-                    Opsway Hub resolves the failing monitor to its microservice slug, Log-Search `service.name`, and Git repository.
-                  </Typography>
-                </Box>
-              </Grid>
-              <Grid xs={12} sm={6} md={3}>
-                <Box sx={{ p: 2, borderRadius: "md", bgcolor: "background.level1", height: "100%" }}>
-                  <Chip size="sm" variant="soft" color="warning" sx={{ mb: 1 }}>
-                    3. Correlate (Log Search)
-                  </Chip>
-                  <Typography level="body-xs" textColor="text.secondary">
-                    The FastMCP Gateway queries ClickHouse &amp; Milvus logs around the incident timestamp to extract stack traces.
-                  </Typography>
-                </Box>
-              </Grid>
-              <Grid xs={12} sm={6} md={3}>
-                <Box sx={{ p: 2, borderRadius: "md", bgcolor: "background.level1", height: "100%" }}>
-                  <Chip size="sm" variant="soft" color="danger" sx={{ mb: 1 }}>
-                    4. Remediate (AI Agents)
-                  </Chip>
-                  <Typography level="body-xs" textColor="text.secondary">
-                    The Autonomous Agent synthesizes root cause, executes the approved remediation runbook, and verifies recovery.
-                  </Typography>
-                </Box>
-              </Grid>
-            </Grid>
-          </Card>
         </>
       ) : (
         /* Callout for Non-Logged-In Users */
@@ -1534,10 +1347,10 @@ export const ProductInfoContent: FunctionComponent<{
             </Box>
             <Box>
               <Typography level="title-md" sx={{ fontWeight: 700 }}>
-                Sign in to unlock interactive &quot;How &amp; When to Use&quot; operational playbooks
+                Sign in to unlock interactive workspace actions &amp; operational playbooks
               </Typography>
               <Typography level="body-sm" textColor="text.secondary">
-                Logged-in users get scenario-based decision matrices, step-by-step configuration workflows, copyable CLI/MCP snippets, and 1-click actions directly into their workspace.
+                Logged-in teams get scenario-based decision matrices and 1-click actions directly into their workspace.
               </Typography>
             </Box>
           </Stack>
@@ -1549,7 +1362,7 @@ export const ProductInfoContent: FunctionComponent<{
               color="primary"
               startDecorator={<IoPlayOutline />}
             >
-              Sign In to View Full Guide
+              Sign In
             </Button>
             <Button
               component={Link}
@@ -1562,6 +1375,190 @@ export const ProductInfoContent: FunctionComponent<{
           </Stack>
         </Card>
       )}
+
+      {/* Canonical Section 3: Step-by-Step Quickstart (Always Visible) */}
+      <Box>
+        <Stack direction="row" spacing={1} alignItems="center" sx={{ mb: 1.5 }}>
+          <IoBookOutline size={20} color={product.accentColor} />
+          <Typography level="title-lg" sx={{ fontWeight: 700 }}>
+            How to Use {product.name}: Step-by-Step Workflow
+          </Typography>
+        </Stack>
+
+        <Grid container spacing={2}>
+          {product.loggedInHowToSteps.map((st) => (
+            <Grid key={st.step} xs={12} md={6}>
+              <Card
+                variant="outlined"
+                sx={{
+                  bgcolor: "background.surface",
+                  height: "100%",
+                  display: "flex",
+                  flexDirection: "column",
+                  justifyContent: "space-between",
+                  p: 2.5,
+                }}
+              >
+                <Box>
+                  <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: 1 }}>
+                    <Chip
+                      size="sm"
+                      variant="soft"
+                      sx={{ bgcolor: product.softBg, color: product.accentColor, fontWeight: 700 }}
+                    >
+                      {st.step}
+                    </Chip>
+                  </Stack>
+                  <Typography level="title-md" sx={{ fontWeight: 700, mb: 1 }}>
+                    {st.title}
+                  </Typography>
+                  <Typography level="body-sm" textColor="text.secondary" sx={{ mb: 2, lineHeight: 1.6 }}>
+                    {st.description}
+                  </Typography>
+                </Box>
+
+                <Stack spacing={1.5}>
+                  <Box
+                    sx={{
+                      p: 1.5,
+                      borderRadius: "sm",
+                      bgcolor: "background.level1",
+                      borderLeft: `3px solid ${product.accentColor}`,
+                    }}
+                  >
+                    <Typography level="body-xs" textColor="text.secondary">
+                      <strong>Best Practice:</strong> {st.proTip}
+                    </Typography>
+                  </Box>
+
+                  {st.ctaLabel && st.ctaUrl && (
+                    <Box>
+                      {(() => {
+                        const target = resolveProductActionTarget(
+                          st.ctaUrl,
+                          st.external,
+                          product.id,
+                        );
+                        return target.isExternal ? (
+                          <Button
+                            component="a"
+                            href={target.href}
+                            size="sm"
+                            variant="outlined"
+                            color="neutral"
+                            endDecorator={<IoArrowForward />}
+                          >
+                            {st.ctaLabel}
+                          </Button>
+                        ) : (
+                          <Button
+                            component={Link}
+                            to={target.href}
+                            size="sm"
+                            variant="outlined"
+                            color="neutral"
+                            endDecorator={<IoArrowForward />}
+                          >
+                            {st.ctaLabel}
+                          </Button>
+                        );
+                      })()}
+                    </Box>
+                  )}
+                </Stack>
+              </Card>
+            </Grid>
+          ))}
+        </Grid>
+      </Box>
+
+      {/* Canonical Section 4: Copyable Integration & CLI / Query Reference (Always Visible) */}
+      <Card variant="outlined" sx={{ bgcolor: "background.surface", p: 3 }}>
+        <Stack
+          direction={{ xs: "column", sm: "row" }}
+          justifyContent="space-between"
+          alignItems={{ xs: "flex-start", sm: "center" }}
+          spacing={1}
+          sx={{ mb: 1.5 }}
+        >
+          <Box>
+            <Stack direction="row" spacing={1} alignItems="center">
+              <IoCodeSlashOutline size={20} color={product.accentColor} />
+              <Typography level="title-md" sx={{ fontWeight: 700 }}>
+                {product.codeExampleTitle}
+              </Typography>
+            </Stack>
+            <Typography level="body-xs" textColor="text.tertiary" sx={{ mt: 0.5 }}>
+              {product.codeExampleDescription}
+            </Typography>
+          </Box>
+          <Button
+            size="sm"
+            variant="outlined"
+            color="neutral"
+            startDecorator={<IoCopyOutline />}
+            onClick={handleCopySnippet}
+          >
+            Copy Snippet
+          </Button>
+        </Stack>
+        <PreformattedBlock monospace>{product.codeExample}</PreformattedBlock>
+      </Card>
+
+      {/* Canonical Section 5: End-to-End Cross-Product Suite Synergy (Always Visible) */}
+      <Card variant="outlined" sx={{ bgcolor: "background.surface", p: 3 }}>
+        <Stack direction="row" spacing={1} alignItems="center" sx={{ mb: 1 }}>
+          <PiFireSimpleBold size={20} color="#cb4f4f" />
+          <Typography level="title-md" sx={{ fontWeight: 700 }}>
+            How All Opsway Products Work Together During an Outage
+          </Typography>
+        </Stack>
+        <Typography level="body-xs" textColor="text.secondary" sx={{ mb: 2 }}>
+          While each product operates independently, combining them creates a closed-loop self-healing workflow:
+        </Typography>
+        <Grid container spacing={2}>
+          <Grid xs={12} sm={6} md={3}>
+            <Box sx={{ p: 2, borderRadius: "md", bgcolor: "background.level1", height: "100%" }}>
+              <Chip size="sm" variant="soft" color="success" sx={{ mb: 1 }}>
+                1. Detect (Monitoring)
+              </Chip>
+              <Typography level="body-xs" textColor="text.secondary">
+                Multi-region probes or Forecaster IsolationForest models detect downtime or latency spikes and open an Incident.
+              </Typography>
+            </Box>
+          </Grid>
+          <Grid xs={12} sm={6} md={3}>
+            <Box sx={{ p: 2, borderRadius: "md", bgcolor: "background.level1", height: "100%" }}>
+              <Chip size="sm" variant="soft" color="primary" sx={{ mb: 1 }}>
+                2. Map (Service Catalog)
+              </Chip>
+              <Typography level="body-xs" textColor="text.secondary">
+                Opsway Hub resolves the failing monitor to its microservice slug, Log-Search `service.name`, and Git repository.
+              </Typography>
+            </Box>
+          </Grid>
+          <Grid xs={12} sm={6} md={3}>
+            <Box sx={{ p: 2, borderRadius: "md", bgcolor: "background.level1", height: "100%" }}>
+              <Chip size="sm" variant="soft" color="warning" sx={{ mb: 1 }}>
+                3. Correlate (Log Search)
+              </Chip>
+              <Typography level="body-xs" textColor="text.secondary">
+                The FastMCP Gateway queries ClickHouse &amp; Milvus logs around the incident timestamp to extract stack traces.
+              </Typography>
+            </Box>
+          </Grid>
+          <Grid xs={12} sm={6} md={3}>
+            <Box sx={{ p: 2, borderRadius: "md", bgcolor: "background.level1", height: "100%" }}>
+              <Chip size="sm" variant="soft" color="danger" sx={{ mb: 1 }}>
+                4. Remediate (AI Agents)
+              </Chip>
+              <Typography level="body-xs" textColor="text.secondary">
+                The Autonomous Agent synthesizes root cause, executes the approved remediation runbook, and verifies recovery.
+              </Typography>
+            </Box>
+          </Grid>
+        </Grid>
+      </Card>
     </Stack>
   );
 };
@@ -1628,81 +1625,12 @@ const ProductInfoPage: FunctionComponent = () => {
           pb: 8,
         }}
       >
-        {/* Public Top Navigation Bar for Unauthenticated Visitors */}
-        <Box
-          component="header"
-          sx={{
-            position: "sticky",
-            top: 0,
-            zIndex: 100,
-            bgcolor: "background.surface",
-            borderBottom: "1px solid",
-            borderColor: "divider",
-            px: { xs: 2, md: 4 },
-            py: 1.75,
-          }}
-        >
-          <Stack
-            direction="row"
-            justifyContent="space-between"
-            alignItems="center"
-            sx={{ maxWidth: 1280, mx: "auto" }}
-          >
-            <Stack direction="row" spacing={3} alignItems="center">
-              <Box
-                component="a"
-                href="https://opsway.eu"
-                sx={{ display: "flex", alignItems: "center", textDecoration: "none" }}
-              >
-                <img src="/img/logo.svg" alt="Opsway" style={{ height: 22 }} />
-              </Box>
-              <Chip size="sm" variant="soft" color="neutral" startDecorator={<IoHelpBuoyOutline />}>
-                Product Documentation &amp; Overview
-              </Chip>
-            </Stack>
-
-            <Stack direction="row" spacing={1.5} alignItems="center">
-              <Button
-                component="a"
-                href="https://opsway.eu"
-                variant="plain"
-                color="neutral"
-                size="sm"
-              >
-                opsway.eu
-              </Button>
-              <Button
-                component="a"
-                href="https://logs.opsway.eu"
-                variant="plain"
-                color="neutral"
-                size="sm"
-                startDecorator={<GoBrowser />}
-              >
-                Log Search UI
-              </Button>
-              <Divider orientation="vertical" sx={{ height: 20 }} />
-              <Button
-                component={Link}
-                to="/login"
-                variant="outlined"
-                color="neutral"
-                size="sm"
-              >
-                Log in
-              </Button>
-              <Button
-                component={Link}
-                to="/login/register"
-                variant="solid"
-                color="primary"
-                size="sm"
-              >
-                Sign up free
-              </Button>
-            </Stack>
-          </Stack>
-        </Box>
+        <OpswayTopBar
+          currentApp="monitoring"
+          brandHref="/info"
+          guideHref="/info"
+          isAuthenticated={false}
+        />
 
         <Box sx={{ maxWidth: 1280, mx: "auto", px: { xs: 2, md: 4 }, pt: 3 }}>
           <ProductInfoContent

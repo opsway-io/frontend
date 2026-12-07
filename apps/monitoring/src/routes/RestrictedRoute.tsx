@@ -27,10 +27,6 @@ const renderAllowed = (children: ReactNode) =>
   children === undefined ? <Outlet /> : children;
 
 const RestrictedRoute: FunctionComponent<RestrictedRouteProps> = (props) => {
-  if (props.authenticated) {
-    return <AuthenticatedRoute>{props.children}</AuthenticatedRoute>;
-  }
-
   if (props.unauthenticated) {
     return <UnauthenticatedRoute>{props.children}</UnauthenticatedRoute>;
   }
@@ -42,7 +38,11 @@ const RestrictedRoute: FunctionComponent<RestrictedRouteProps> = (props) => {
           product={props.product}
           platformOwnerOnly={props.platformOwnerOnly}
         >
-          {props.children}
+          {props.minRole ? (
+            <RoleRoute minRole={props.minRole}>{props.children}</RoleRoute>
+          ) : (
+            props.children
+          )}
         </PlatformGateRoute>
       </AuthenticatedRoute>
     );
@@ -54,6 +54,10 @@ const RestrictedRoute: FunctionComponent<RestrictedRouteProps> = (props) => {
         <RoleRoute minRole={props.minRole}>{props.children}</RoleRoute>
       </AuthenticatedRoute>
     );
+  }
+
+  if (props.authenticated) {
+    return <AuthenticatedRoute>{props.children}</AuthenticatedRoute>;
   }
 
   return null;

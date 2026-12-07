@@ -38,7 +38,7 @@ const HeartbeatDetailPage: FunctionComponent = () => {
         triggerSource: "MANUAL_UI",
         serviceName: svc,
         title: `Heartbeat Triage: ${heartbeat.name}`,
-        summary: `Investigate heartbeat "${heartbeat.name}" (ID #${heartbeat.id}, status: ${heartbeat.status}, interval: ${heartbeat.interval}s, grace: ${heartbeat.grace}s). Check cron/worker logs and recent deploys.`,
+        summary: `Investigate heartbeat "${heartbeat.name}" (ID #${heartbeat.id}, status: ${heartbeat.status}, interval: ${heartbeat.interval}m, grace: ${heartbeat.grace}m). Check cron/worker logs and recent deploys.`,
         force: true,
       },
       {

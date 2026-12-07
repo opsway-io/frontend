@@ -244,16 +244,6 @@ const App: FunctionComponent = () => {
     );
   }
 
-  if (error || !data) {
-    return (
-      <Box p={8} textAlign="center" color="#f43f5e">
-        <Typography variant="h6" fontWeight="bold">
-          Failed to load status page.
-        </Typography>
-      </Box>
-    );
-  }
-
   if (unauthorized) {
     return (
       <Box
@@ -343,6 +333,16 @@ const App: FunctionComponent = () => {
             </Button>
           </form>
         </Card>
+      </Box>
+    );
+  }
+
+  if (error || !data) {
+    return (
+      <Box p={8} textAlign="center" color="#f43f5e">
+        <Typography variant="h6" fontWeight="bold">
+          Failed to load status page.
+        </Typography>
       </Box>
     );
   }

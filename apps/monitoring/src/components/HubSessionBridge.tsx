@@ -1,6 +1,6 @@
 import { Box, CircularProgress } from "@mui/joy";
 import { useOpswaySession } from "@opsway/shell";
-import { FunctionComponent, ReactNode, useEffect, useState } from "react";
+import { FunctionComponent, ReactNode, useEffect } from "react";
 import { setProductTokenProvider } from "../api/client";
 import useAuthenticationStore from "../hooks/authentication.store";
 
@@ -18,10 +18,8 @@ const HubSessionBridge: FunctionComponent<HubSessionBridgeProps> = ({
   children,
 }) => {
   const session = useOpswaySession();
-  const [hydrated, setHydrated] = useState(false);
-
-  // Register product token provider immediately so API calls always have the latest getter.
-  setProductTokenProvider(session.getProductBearerToken, session.refreshSession);
+  const storeUserId = useAuthenticationStore((s) => s.currentUserId);
+  const storeTeamId = useAuthenticationStore((s) => s.currentTeamId);
 
   useEffect(() => {
     setProductTokenProvider(
@@ -51,11 +49,21 @@ const HubSessionBridge: FunctionComponent<HubSessionBridgeProps> = ({
       store.setCurrentUserID(undefined);
       store.setCurrentTeamID(undefined);
     }
+  }, [
+    session.loading,
+    session.authenticated,
+    session.user,
+    session.activeTeamId,
+  ]);
 
-    setHydrated(true);
-  }, [session.loading, session.authenticated, session.user, session.activeTeamId]);
+  const expectedTeamId = session.activeTeamId ?? undefined;
+  const isSynced =
+    !session.loading &&
+    (session.authenticated && session.user
+      ? storeUserId === session.user.id && storeTeamId === expectedTeamId
+      : !storeUserId && !storeTeamId);
 
-  if (session.loading || !hydrated) {
+  if (!isSynced) {
     return (
       <Box
         sx={{

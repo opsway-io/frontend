@@ -12,7 +12,7 @@ interface EmbedsSectionProps {
 
 const EmbedsSection: FunctionComponent<EmbedsSectionProps> = ({ control }) => {
   const domain = useWatch({ control, name: "domain" });
-  const publicBaseUrl = `${window.location.origin}/v1/public/status-pages/${domain || "domain"}`;
+  const publicBaseUrl = `https://status.opsway.eu/v1/public/status-pages/${domain || "domain"}`;
 
   return (
     <SettingsCard

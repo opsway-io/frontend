@@ -55,23 +55,12 @@ const requestMethods = [
   "UDP",
 ];
 
-// Only HTTP methods are supported by the prober so far; the other check
-// types are listed but disabled until the backend implements them.
-const supportedRequestMethods = new Set([
-  "GET",
-  "POST",
-  "PUT",
-  "DELETE",
-  "PATCH",
-  "HEAD",
-  "OPTIONS",
-]);
-
+// All HTTP and non-HTTP probe protocols implemented by the prober.
 const requestMethodOptions = requestMethods.map((method) => {
   return {
     label: method,
     value: method,
-    disabled: !supportedRequestMethods.has(method),
+    disabled: false,
   };
 });
 

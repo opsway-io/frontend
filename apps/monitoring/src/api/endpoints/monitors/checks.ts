@@ -95,7 +95,7 @@ export async function getMonitorsIncidents(
 export async function getMonitorCheck(
   teamId: number,
   monitorId: number,
-  checkId: number,
+  checkId: string,
 ): Promise<Check> {
   const response = await client.get(
     `/v1/teams/${teamId}/monitors/${monitorId}/checks/${checkId}`,

@@ -182,13 +182,14 @@ export const useLatestMonitorCheck = (monitorId?: number) => {
   });
 };
 
-export const useMonitorCheck = (monitorId: number, checkId: number) => {
+export const useMonitorCheck = (monitorId: number, checkId: string) => {
   const teamId = useAuthenticationStore((state) => state.currentTeamId);
 
   return useQuery({
     queryKey: ["teams", teamId, "monitors", monitorId, "checks", checkId],
+    enabled: Boolean(teamId && monitorId && checkId),
     queryFn: () => {
-      if (!teamId) {
+      if (!teamId || !checkId) {
         return Promise.resolve(null);
       }
 

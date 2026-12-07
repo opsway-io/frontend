@@ -40,9 +40,10 @@ jobs:
           node-version: 22
           cache: pnpm
 
-      - name: Build status page application
+      - name: Lint & Build status page application
         run: |
           pnpm install --frozen-lockfile
+          pnpm --filter status-page lint
           pnpm turbo run build --filter=status-page
 
       - name: Build and push Docker image for status page

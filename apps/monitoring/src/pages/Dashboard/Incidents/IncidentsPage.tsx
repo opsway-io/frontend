@@ -10,7 +10,7 @@ import IncidentsDataGrid from "./components/IncidentsDataGrid";
 type IncidentsTab = "active" | "history";
 
 export const isUnacknowledgedAutoResolved = (incident: Incident): boolean =>
-  incident.resolved && !incident.resolvedBy && !incident.acknowledged;
+  Boolean(incident.resolved && !incident.resolvedBy && !incident.acknowledged);
 
 const IncidentsPage: FunctionComponent = () => {
   const [tab, setTab] = useState<IncidentsTab>("active");

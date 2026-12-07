@@ -105,3 +105,41 @@ export const deleteStatusPage = async (
 ): Promise<void> => {
   await client.delete(`/v1/teams/${teamId}/status-pages/${statusPageId}`);
 };
+
+export interface StatusPageSubscriber {
+  id: number;
+  statusPageId: number;
+  email: string;
+  channel: "EMAIL" | "WEBHOOK" | "SMS" | "SLACK" | string;
+  destination?: string;
+  verified: boolean;
+  createdAt: string;
+  updatedAt?: string;
+}
+
+export interface GetStatusPageSubscribersResponse {
+  subscribers: StatusPageSubscriber[];
+}
+
+export const getStatusPageSubscribers = async (
+  teamId: number,
+  statusPageId: number,
+): Promise<GetStatusPageSubscribersResponse> => {
+  const { data } = await client.get<
+    GetStatusPageSubscribersResponse | StatusPageSubscriber[]
+  >(`/v1/teams/${teamId}/status-pages/${statusPageId}/subscribers`);
+  if (Array.isArray(data)) {
+    return { subscribers: data };
+  }
+  return { subscribers: data?.subscribers ?? [] };
+};
+
+export const deleteStatusPageSubscriber = async (
+  teamId: number,
+  statusPageId: number,
+  subscriberId: number,
+): Promise<void> => {
+  await client.delete(
+    `/v1/teams/${teamId}/status-pages/${statusPageId}/subscribers/${subscriberId}`,
+  );
+};

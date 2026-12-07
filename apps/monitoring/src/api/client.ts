@@ -33,16 +33,22 @@ export async function refreshProductSession(): Promise<void> {
  * (https://api.opsway.eu) rather than the standalone Monitoring API
  * (https://monitoring.opsway.eu).
  *
- * Currently the standalone Monitoring API owns `/v1/teams/:teamId/settings`
- * (plus `/mcp` and `/v1/internal/*`), while the rich monitoring CRUD &
- * ClickHouse-backed stats/incidents/alerting/status-pages endpoints are served
- * by `HUB_API_URL`.
+ * All Monitoring product routes (monitors, incidents, alerting, escalation,
+ * heartbeats, maintenance, status-pages, changelogs, reports, metrics,
+ * settings, prober locations, and public status pages) are served directly by
+ * the standalone Monitoring API using Hub-issued RS256 product-session JWTs.
  */
 export function isHubRoute(url?: string): boolean {
   if (!url) return false;
   const cleanPath = url.split("?")[0];
 
-  if (/^\/v1\/teams\/[^/]+\/settings(\/|$)/.test(cleanPath)) {
+  if (
+    /^\/v1\/teams\/[^/]+\/(settings|monitors|incidents|alerting|escalation|heartbeats|maintenance|status-pages|changelogs|reports|metrics)(\/|$)/.test(
+      cleanPath,
+    ) ||
+    cleanPath.startsWith("/v1/prober/") ||
+    cleanPath.startsWith("/v1/public/status-pages/")
+  ) {
     return false;
   }
 

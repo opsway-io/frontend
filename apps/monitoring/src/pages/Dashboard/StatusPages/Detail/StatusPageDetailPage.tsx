@@ -11,6 +11,7 @@ import {
 } from "../../../../hooks/statuspages.query";
 import StatusPageForm from "../components/StatusPageForm";
 import DeleteStatusPageCard from "./components/DeleteStatusPageCard";
+import SubscribersSection from "./components/SubscribersSection";
 import {
   StatusPageFormValues,
   toStatusPageFormValues,
@@ -79,6 +80,7 @@ const StatusPageDetailPage: FunctionComponent = () => {
           isSubmitting={isUpdating}
           onSubmit={onSubmit}
         />
+        <SubscribersSection statusPageId={statusPage.id} />
         <DeleteStatusPageCard statusPage={statusPage} />
       </Container>
     </>

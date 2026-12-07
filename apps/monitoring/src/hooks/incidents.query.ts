@@ -208,3 +208,70 @@ export const useIncidentAnalytics = (days = 30) => {
     enabled: !!teamId,
   });
 };
+
+export const usePatchIncidentRootCause = () => {
+  const teamId = useAuthenticationStore((state) => state.currentTeamId);
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (data: { incidentId: number; rootCauseAnalysis: string }) => {
+      if (!teamId) {
+        return Promise.reject(new Error("Team not found"));
+      }
+      return IncidentsAPI.patchIncidentRootCause(
+        teamId,
+        data.incidentId,
+        data.rootCauseAnalysis,
+      );
+    },
+    onSuccess: (_, variables) => {
+      queryClient.invalidateQueries({
+        queryKey: ["teams", teamId, "incident", variables.incidentId],
+      });
+      queryClient.invalidateQueries({ queryKey: ["teams", teamId, "incidents"] });
+    },
+  });
+};
+
+export const useCreateIncidentComment = () => {
+  const teamId = useAuthenticationStore((state) => state.currentTeamId);
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (data: { incidentId: number; content: string }) => {
+      if (!teamId) {
+        return Promise.reject(new Error("Team not found"));
+      }
+      return IncidentsAPI.createIncidentComment(
+        teamId,
+        data.incidentId,
+        data.content,
+      );
+    },
+    onSuccess: (_, variables) => {
+      queryClient.invalidateQueries({
+        queryKey: ["teams", teamId, "incident", variables.incidentId],
+      });
+    },
+  });
+};
+
+export const useCreateIncidentIssue = () => {
+  const teamId = useAuthenticationStore((state) => state.currentTeamId);
+
+  return useMutation({
+    mutationFn: (data: {
+      incidentId: number;
+      provider: IncidentsAPI.IncidentIssueProvider;
+    }) => {
+      if (!teamId) {
+        return Promise.reject(new Error("Team not found"));
+      }
+      return IncidentsAPI.createIncidentIssue(
+        teamId,
+        data.incidentId,
+        data.provider,
+      );
+    },
+  });
+};

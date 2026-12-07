@@ -102,3 +102,14 @@ export const useAlertRuleTriggers = (
     },
   });
 };
+
+export const useSendTestAlert = () => {
+  const teamId = useAuthenticationStore((state) => state.currentTeamId);
+
+  return useMutation({
+    mutationFn: () => {
+      if (!teamId) return Promise.reject(new Error("No team selected"));
+      return AlertingAPI.sendTestAlert(teamId);
+    },
+  });
+};

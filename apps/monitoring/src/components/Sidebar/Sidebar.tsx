@@ -9,8 +9,10 @@ import {
   IoCardOutline,
   IoHeartOutline,
   IoNewspaperOutline,
+  IoOptionsOutline,
   IoPulseOutline,
   IoSettingsOutline,
+  IoStatsChartOutline,
 } from "react-icons/io5";
 import { PiFireSimpleBold } from "react-icons/pi";
 import { RiAlarmWarningLine } from "react-icons/ri";
@@ -140,6 +142,18 @@ const Sidebar: FunctionComponent<SidebarProps> = ({ variant = "rail" }) => {
           text: "Reports",
           icon: <GoGraph />,
           iconColor: "semantic.reports",
+        },
+        {
+          to: "/analytics",
+          text: "DORA Analytics",
+          icon: <IoStatsChartOutline />,
+          iconColor: "semantic.reports",
+        },
+        {
+          to: "/policies",
+          text: "Retention & Policies",
+          icon: <IoOptionsOutline />,
+          iconColor: "semantic.monitors",
         },
         {
           to: "/info",

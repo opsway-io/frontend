@@ -66,3 +66,24 @@ export const useReport = (reportId: number) => {
     },
   });
 };
+
+export const useDeleteReport = () => {
+  const currentTeamId = useAuthenticationStore((state) => state.currentTeamId);
+
+  return useMutation({
+    mutationFn: (reportId: number) => {
+      if (!currentTeamId) {
+        return Promise.reject(new Error("No team selected"));
+      }
+      return ReportsAPI.deleteReport(currentTeamId, reportId);
+    },
+    onSuccess: (_, reportId) => {
+      queryClient.invalidateQueries({
+        queryKey: ["teams", currentTeamId, "reports"],
+      });
+      queryClient.removeQueries({
+        queryKey: ["teams", currentTeamId, "reports", reportId],
+      });
+    },
+  });
+};

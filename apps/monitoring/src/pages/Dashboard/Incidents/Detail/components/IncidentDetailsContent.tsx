@@ -9,6 +9,9 @@ import {
 import ActiveIncidentBanner from "./ActiveIncidentBanner";
 import AgentInvestigationCard from "./AgentInvestigationCard";
 import AlertHistoryCard from "./AlertHistoryCard";
+import IncidentTimelineCommentsCard from "./IncidentTimelineCommentsCard";
+import IssueTrackerActionsCard from "./IssueTrackerActionsCard";
+import PostmortemCard from "./PostmortemCard";
 import ResolvedIncidentBanner from "./ResolvedIncidentBanner";
 import TriggerHistoryCard from "./TriggerHistoryCard";
 
@@ -74,6 +77,10 @@ const IncidentDetailsContent: FunctionComponent<
         incidentId={incident.id}
         incidentTitle={incident.title}
       />
+
+      <PostmortemCard incident={incident} />
+      <IssueTrackerActionsCard incidentId={incident.id} />
+      <IncidentTimelineCommentsCard incident={incident} />
 
       <AlertHistoryCard incidentId={incident.id} />
       <TriggerHistoryCard incidentId={incident.id} />

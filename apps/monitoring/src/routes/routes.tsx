@@ -125,6 +125,12 @@ const ReportsView = lazy(
 const ReportDetailView = lazy(
   () => import("../pages/Dashboard/Reports/Detail/ReportDetailPage"),
 );
+const AnalyticsView = lazy(
+  () => import("../pages/Dashboard/Analytics/AnalyticsPage"),
+);
+const PoliciesView = lazy(
+  () => import("../pages/Dashboard/Policies/PoliciesPage"),
+);
 
 const DualModeInfoLayout: FunctionComponent = () => {
   const authentication = useAuthenticationStore();
@@ -319,6 +325,9 @@ const Routes: FunctionComponent = () => {
             <Route index path="" element={<ReportsView />} />
             <Route path=":id" element={<ReportDetailView />} />
           </Route>
+
+          <Route path="analytics" element={<AnalyticsView />} />
+          <Route path="policies" element={<PoliciesView />} />
         </Route>
 
         {/* Errors */}

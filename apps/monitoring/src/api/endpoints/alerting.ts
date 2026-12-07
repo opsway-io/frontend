@@ -93,3 +93,18 @@ export async function getAlertRuleTriggers(
   );
   return response?.data;
 }
+
+export interface SendTestAlertResponse {
+  status?: string;
+  message?: string;
+  channelsNotified?: number;
+}
+
+export async function sendTestAlert(
+  teamId: number,
+): Promise<SendTestAlertResponse> {
+  const response = await client.post<SendTestAlertResponse>(
+    `/v1/teams/${teamId}/alerting/test`,
+  );
+  return response?.data;
+}

@@ -1,6 +1,8 @@
-import { Box, Divider, Stack, Typography } from "@mui/joy";
+import { Box, Button, Divider, Stack, Typography } from "@mui/joy";
 import { FunctionComponent, useState } from "react";
 import { Helmet } from "react-helmet";
+import { IoCalendarOutline } from "react-icons/io5";
+import { NavLink } from "react-router-dom";
 import Container from "../../../components/Container/Container";
 import Placeholder from "../../../components/Placeholder/Placeholder";
 import { useReports } from "../../../hooks/reports.query";
@@ -27,7 +29,22 @@ const ReportsPage: FunctionComponent = () => {
         <title>Reports</title>
       </Helmet>
 
-      <Container header="Reports">
+      <Container
+        header="Reports"
+        description="Generate on-demand uptime, latency, and incident summaries or configure recurring weekly SLA digests."
+        secondaryActions={[
+          <Button
+            key="weekly-schedule"
+            variant="outlined"
+            color="neutral"
+            component={NavLink}
+            to="/policies"
+            startDecorator={<IoCalendarOutline />}
+          >
+            Weekly Digest Schedule
+          </Button>,
+        ]}
+      >
         <Box
           sx={{
             display: "grid",

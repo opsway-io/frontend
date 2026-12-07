@@ -55,6 +55,17 @@ interface IncidentUserResponse {
   email: string;
 }
 
+export interface IncidentComment {
+  id: number;
+  incidentId?: number;
+  userId?: number;
+  authorName?: string;
+  author?: IncidentUserResponse;
+  content: string;
+  createdAt: string;
+  updatedAt?: string;
+}
+
 export interface GetIncidentResponse {
   id: number;
   teamId: number;
@@ -69,6 +80,7 @@ export interface GetIncidentResponse {
   acknowledgedBy?: IncidentUserResponse;
   acknowledgedByIntegration?: string;
   rootCauseAnalysis?: string;
+  comments?: IncidentComment[];
   createdAt: string;
   updatedAt: string;
   occurrences: number;
@@ -262,6 +274,52 @@ export async function getIncidentAnalytics(
   const response = await client.get(
     `/v1/teams/${teamId}/incidents/analytics`,
     { params: { days } },
+  );
+  return response?.data;
+}
+
+/*
+  Postmortem / Root Cause Analysis, Timeline Comments & Issue Tracker Export
+*/
+
+export async function patchIncidentRootCause(
+  teamId: number,
+  incidentId: number,
+  rootCauseAnalysis: string,
+): Promise<void> {
+  await client.patch(`/v1/teams/${teamId}/incidents/${incidentId}/root_cause`, {
+    rootCauseAnalysis,
+  });
+}
+
+export async function createIncidentComment(
+  teamId: number,
+  incidentId: number,
+  content: string,
+): Promise<IncidentComment | void> {
+  const response = await client.post<IncidentComment>(
+    `/v1/teams/${teamId}/incidents/${incidentId}/comments`,
+    { content },
+  );
+  return response?.data;
+}
+
+export type IncidentIssueProvider = "github" | "jira";
+
+export interface CreatedIncidentIssue {
+  provider: string;
+  key?: string;
+  url: string;
+}
+
+export async function createIncidentIssue(
+  teamId: number,
+  incidentId: number,
+  provider: IncidentIssueProvider,
+): Promise<CreatedIncidentIssue> {
+  const response = await client.post<CreatedIncidentIssue>(
+    `/v1/teams/${teamId}/incidents/${incidentId}/issue`,
+    { provider: provider.toUpperCase() },
   );
   return response?.data;
 }

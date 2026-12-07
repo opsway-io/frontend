@@ -91,3 +91,10 @@ export async function createReport(
 ): Promise<void> {
   await client.post(`/v1/teams/${teamId}/reports`, payload);
 }
+
+export async function deleteReport(
+  teamId: number,
+  reportId: number,
+): Promise<void> {
+  await client.delete(`/v1/teams/${teamId}/reports/${reportId}`);
+}

@@ -1,13 +1,20 @@
 import {
+  Box,
+  Button,
   Divider,
   FormControl,
   FormHelperText,
   FormLabel,
   Input,
+  Sheet,
+  Stack,
   Textarea,
+  Typography,
 } from "@mui/joy";
-import { FunctionComponent } from "react";
+import { enqueueSnackbar } from "notistack";
+import { ChangeEvent, FunctionComponent, useRef } from "react";
 import { Control, Controller } from "react-hook-form";
+import { IoCloudUploadOutline, IoCloseOutline } from "react-icons/io5";
 import {
   RadioCard,
   RadioCardGroup,
@@ -17,13 +24,14 @@ import SettingsSubheader from "../../../../../components/SettingsCard/SettingsSu
 import { DEFAULT_LAYOUT, StatusPageFormValues } from "../../statusPageForm";
 import SwitchField from "./SwitchField";
 
-const urlFields: {
-  name: "logoUrl" | "logoLink" | "faviconUrl" | "supportUrl";
+const MAX_LOGO_SIZE_BYTES = 512 * 1024;
+
+const secondaryUrlFields: {
+  name: "logoLink" | "faviconUrl" | "supportUrl";
   label: string;
   placeholder: string;
   helperText?: string;
 }[] = [
-  { name: "logoUrl", label: "Logo URL", placeholder: "https://" },
   { name: "logoLink", label: "Logo link", placeholder: "https://" },
   { name: "faviconUrl", label: "Favicon URL", placeholder: "https://" },
   {
@@ -92,86 +100,210 @@ interface LookAndFeelSectionProps {
 
 const LookAndFeelSection: FunctionComponent<LookAndFeelSectionProps> = ({
   control,
-}) => (
-  <SettingsCard
-    title="Look and feel"
-    description="The visual style and components of the status page."
-  >
-    <SettingsSubheader
-      title="Header"
-      description="The header is the top part of the status page which contains the logo and title."
-    />
+}) => {
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
 
-    {urlFields.map(({ name, label, placeholder, helperText }) => (
+  return (
+    <SettingsCard
+      title="Look and feel"
+      description="The visual style and components of the status page."
+    >
+      <SettingsSubheader
+        title="Header"
+        description="The header is the top part of the status page which contains the logo and title."
+      />
+
       <Controller
-        key={name}
-        name={name}
+        name="logoUrl"
+        control={control}
+        render={({ field }) => {
+          const handleFileChange = (event: ChangeEvent<HTMLInputElement>) => {
+            const file = event.target.files?.[0];
+            event.target.value = "";
+            if (!file) return;
+
+            if (!file.type.startsWith("image/")) {
+              enqueueSnackbar("Please choose an image file.", {
+                variant: "warning",
+              });
+              return;
+            }
+
+            if (file.size > MAX_LOGO_SIZE_BYTES) {
+              enqueueSnackbar("Logo image must be 512KB or smaller.", {
+                variant: "warning",
+              });
+              return;
+            }
+
+            const reader = new FileReader();
+            reader.addEventListener("load", () => {
+              if (typeof reader.result === "string") {
+                field.onChange(reader.result);
+                enqueueSnackbar("Logo image loaded. Save to apply changes.", {
+                  variant: "success",
+                });
+              }
+            });
+            reader.addEventListener("error", () => {
+              enqueueSnackbar("Failed to read logo image file.", {
+                variant: "error",
+              });
+            });
+            reader.readAsDataURL(file);
+          };
+
+          return (
+            <FormControl>
+              <FormLabel>Logo URL</FormLabel>
+              <Stack
+                direction={{ xs: "column", sm: "row" }}
+                spacing={1}
+                alignItems={{ xs: "stretch", sm: "center" }}
+              >
+                <Input
+                  {...field}
+                  placeholder="https://"
+                  sx={{ flex: 1 }}
+                />
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept="image/*"
+                  style={{ display: "none" }}
+                  onChange={handleFileChange}
+                  aria-label="Upload status page logo image"
+                />
+                <Button
+                  type="button"
+                  variant="outlined"
+                  color="neutral"
+                  startDecorator={<IoCloudUploadOutline />}
+                  onClick={() => fileInputRef.current?.click()}
+                >
+                  Upload Image
+                </Button>
+                {field.value && (
+                  <Button
+                    type="button"
+                    variant="plain"
+                    color="neutral"
+                    startDecorator={<IoCloseOutline />}
+                    onClick={() => field.onChange("")}
+                  >
+                    Clear
+                  </Button>
+                )}
+              </Stack>
+              <FormHelperText>
+                Paste a hosted image URL or upload an image (PNG, SVG, JPG, WebP
+                up to 512KB).
+              </FormHelperText>
+              {field.value && (
+                <Sheet
+                  variant="soft"
+                  sx={{
+                    mt: 1,
+                    p: 1.5,
+                    borderRadius: "md",
+                    display: "inline-flex",
+                    alignItems: "center",
+                    gap: 1.5,
+                    width: "fit-content",
+                  }}
+                >
+                  <Box
+                    component="img"
+                    src={field.value}
+                    alt="Status page logo preview"
+                    sx={{
+                      maxHeight: 40,
+                      maxWidth: 180,
+                      objectFit: "contain",
+                      borderRadius: "xs",
+                    }}
+                  />
+                  <Typography level="body-xs" textColor="text.tertiary">
+                    Logo preview
+                  </Typography>
+                </Sheet>
+              )}
+            </FormControl>
+          );
+        }}
+      />
+
+      {secondaryUrlFields.map(({ name, label, placeholder, helperText }) => (
+        <Controller
+          key={name}
+          name={name}
+          control={control}
+          render={({ field }) => (
+            <FormControl>
+              <FormLabel>{label}</FormLabel>
+              <Input {...field} placeholder={placeholder} />
+              {helperText && <FormHelperText>{helperText}</FormHelperText>}
+            </FormControl>
+          )}
+        />
+      ))}
+
+      <Divider />
+
+      <SettingsSubheader
+        title="Body"
+        description="The body is the main part of the status page which contains the status of the monitored services."
+      />
+
+      <Controller
+        name="layout"
         control={control}
         render={({ field }) => (
-          <FormControl>
-            <FormLabel>{label}</FormLabel>
-            <Input {...field} placeholder={placeholder} />
-            {helperText && <FormHelperText>{helperText}</FormHelperText>}
-          </FormControl>
+          <RadioCardGroup
+            defaultValue={DEFAULT_LAYOUT}
+            value={field.value}
+            onChange={(e) => field.onChange(e.target.value)}
+          >
+            {layouts.map((layout) => (
+              <RadioCard key={layout.value} {...layout} />
+            ))}
+          </RadioCardGroup>
         )}
       />
-    ))}
 
-    <Divider />
+      <Divider />
 
-    <SettingsSubheader
-      title="Body"
-      description="The body is the main part of the status page which contains the status of the monitored services."
-    />
+      <SettingsSubheader
+        title="Branding & CSS"
+        description="Customize the branding and inject custom HTML/CSS styles on your status page."
+      />
 
-    <Controller
-      name="layout"
-      control={control}
-      render={({ field }) => (
-        <RadioCardGroup
-          defaultValue={DEFAULT_LAYOUT}
-          value={field.value}
-          onChange={(e) => field.onChange(e.target.value)}
-        >
-          {layouts.map((layout) => (
-            <RadioCard key={layout.value} {...layout} />
-          ))}
-        </RadioCardGroup>
-      )}
-    />
-
-    <Divider />
-
-    <SettingsSubheader
-      title="Branding & CSS"
-      description="Customize the branding and inject custom HTML/CSS styles on your status page."
-    />
-
-    <SwitchField
-      control={control}
-      name="showBranding"
-      label="Show Opsway Branding"
-    />
-
-    {codeFields.map(({ name, label, placeholder, minRows }) => (
-      <Controller
-        key={name}
-        name={name}
+      <SwitchField
         control={control}
-        render={({ field }) => (
-          <FormControl>
-            <FormLabel>{label}</FormLabel>
-            <Textarea
-              {...field}
-              minRows={minRows}
-              placeholder={placeholder}
-              sx={{ fontFamily: "code", fontSize: "sm" }}
-            />
-          </FormControl>
-        )}
+        name="showBranding"
+        label="Show Opsway Branding"
       />
-    ))}
-  </SettingsCard>
-);
+
+      {codeFields.map(({ name, label, placeholder, minRows }) => (
+        <Controller
+          key={name}
+          name={name}
+          control={control}
+          render={({ field }) => (
+            <FormControl>
+              <FormLabel>{label}</FormLabel>
+              <Textarea
+                {...field}
+                minRows={minRows}
+                placeholder={placeholder}
+                sx={{ fontFamily: "code", fontSize: "sm" }}
+              />
+            </FormControl>
+          )}
+        />
+      ))}
+    </SettingsCard>
+  );
+};
 
 export default LookAndFeelSection;

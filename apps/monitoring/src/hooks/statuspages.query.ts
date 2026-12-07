@@ -2,9 +2,12 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   createStatusPage,
   deleteStatusPage,
+  deleteStatusPageSubscriber,
   getStatusPage,
   getStatusPages,
+  getStatusPageSubscribers,
   GetStatusPagesResponse,
+  GetStatusPageSubscribersResponse,
   PostStatusPageRequest,
   PutStatusPageRequest,
   StatusPage,
@@ -19,6 +22,8 @@ const statusPagesKeys = {
   details: () => [...statusPagesKeys.all, "detail"] as const,
   detail: (teamId: number, statusPageId: number) =>
     [...statusPagesKeys.details(), teamId, statusPageId] as const,
+  subscribers: (teamId: number, statusPageId: number) =>
+    [...statusPagesKeys.detail(teamId, statusPageId), "subscribers"] as const,
 };
 
 export const useStatusPages = () => {
@@ -81,6 +86,32 @@ export const useDeleteStatusPage = () => {
       queryClient.invalidateQueries({ queryKey: statusPagesKeys.lists() });
       queryClient.removeQueries({
         queryKey: statusPagesKeys.detail(team.data!.id, statusPageId),
+      });
+    },
+  });
+};
+
+export const useStatusPageSubscribers = (statusPageId: number) => {
+  const team = useCurrentTeam();
+
+  return useQuery<GetStatusPageSubscribersResponse, Error>({
+    queryKey: statusPagesKeys.subscribers(team.data?.id ?? -1, statusPageId),
+    queryFn: () => getStatusPageSubscribers(team.data!.id, statusPageId),
+    enabled: team.isSuccess && team.data !== undefined && statusPageId > 0,
+    retry: false,
+  });
+};
+
+export const useDeleteStatusPageSubscriber = (statusPageId: number) => {
+  const queryClient = useQueryClient();
+  const team = useCurrentTeam();
+
+  return useMutation({
+    mutationFn: (subscriberId: number) =>
+      deleteStatusPageSubscriber(team.data!.id, statusPageId, subscriberId),
+    onSuccess: () => {
+      queryClient.invalidateQueries({
+        queryKey: statusPagesKeys.subscribers(team.data!.id, statusPageId),
       });
     },
   });

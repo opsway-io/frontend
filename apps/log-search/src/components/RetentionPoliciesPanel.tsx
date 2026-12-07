@@ -1,7 +1,11 @@
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
-import { OPSWAY_API_URL, resolveOpswaySession } from "../lib/opswayApi";
+import {
+  getHubProductSessionToken,
+  OPSWAY_API_URL,
+  resolveOpswaySession,
+} from "../lib/opswayApi";
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || "";
 
@@ -125,6 +129,8 @@ export function RetentionPoliciesPanel({
       const stored = window.localStorage.getItem("opsway_access_token");
       if (stored) return stored;
     }
+    const hubToken = await getHubProductSessionToken();
+    if (hubToken) return hubToken;
     return "opsway_dev_session_token";
   }, [getAccessToken]);
 

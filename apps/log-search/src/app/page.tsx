@@ -62,6 +62,7 @@ import { McpIngestionPanel } from "../components/McpIngestionPanel";
 import {
   OPSWAY_API_URL,
   OpswaySessionResult,
+  getHubProductSessionToken,
   resolveOpswaySession,
   setSelectedOpswayTeamId,
 } from "../lib/opswayApi";
@@ -261,7 +262,10 @@ export default function Home() {
       const stored = localStorage.getItem("opsway_access_token");
       if (stored) return stored;
     }
-    // 3. Check Auth0
+    // 3. Mint Hub RS256 product-session JWT (contains signed team_id & tenant_id claims)
+    const hubToken = await getHubProductSessionToken();
+    if (hubToken) return hubToken;
+    // 4. Check Auth0
     if (auth0.isAuthenticated) {
       try {
         const token = await auth0.getAccessTokenSilently();
@@ -270,7 +274,7 @@ export default function Home() {
         console.warn("Auth0 silent token acquisition failed", e);
       }
     }
-    // 4. Default fallback for internal / dev mode
+    // 5. Default fallback for internal / dev mode
     return "opsway_dev_session_token";
   };
 

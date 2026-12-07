@@ -30,39 +30,11 @@ export async function refreshProductSession(): Promise<void> {
 
 /**
  * Returns true when the requested API path is served by the Opsway Hub API
- * (https://api.opsway.eu) rather than the standalone Autonomous Agents API
- * (https://agents.opsway.eu).
+ * (https://api.opsway.eu). The live investigation runner, scheduler, alerter,
+ * and log-search trigger evaluator all read/write via HUB_API_URL.
  */
 export function isHubRoute(url?: string): boolean {
   if (!url) return false;
-  const cleanPath = url.split("?")[0];
-
-  if (
-    cleanPath.startsWith("/v1/auth") ||
-    cleanPath.startsWith("/v1/users") ||
-    cleanPath.startsWith("/v1/platform")
-  ) {
-    return true;
-  }
-
-  // Exact team metadata endpoint: /v1/teams/:id
-  if (/^\/v1\/teams\/[^/]+\/?$/.test(cleanPath)) {
-    return true;
-  }
-
-  // Standalone Agents API endpoints
-  if (
-    /^\/v1\/teams\/[^/]+\/(agent-config|agent-triggers|investigations|agent-events)(\/|$)/.test(
-      cleanPath,
-    ) ||
-    /^\/v1\/teams\/[^/]+\/incidents\/[^/]+\/investigations(\/|$)/.test(
-      cleanPath,
-    )
-  ) {
-    return false;
-  }
-
-  // Everything else (usage, users, service-catalog, billing, monitors, etc.) lives on Hub
   return true;
 }
 

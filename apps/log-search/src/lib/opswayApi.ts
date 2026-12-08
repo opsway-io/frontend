@@ -149,11 +149,20 @@ export async function getHubProductSessionToken(
 export function setSelectedOpswayTeamId(teamId: number | string): void {
   if (typeof window === "undefined") return;
   clearHubProductSessionToken();
+  const numericId = Number(teamId);
   const normalized = String(teamId);
   window.localStorage.setItem(SELECTED_TEAM_STORAGE_KEY, normalized);
+  if (numericId > 0) {
+    void fetch(`${OPSWAY_API_URL}/v1/auth/active-team`, {
+      method: "POST",
+      credentials: "include",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ teamId: numericId }),
+    }).catch(() => {});
+  }
   window.dispatchEvent(
     new CustomEvent("opsway-team-changed", {
-      detail: { teamId: Number(teamId) },
+      detail: { teamId: numericId },
     }),
   );
 }

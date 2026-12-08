@@ -71,15 +71,6 @@ const PageSkeleton: FunctionComponent = () => (
   </DelayedVisibility>
 );
 
-const isMonitoringHost =
-  typeof window !== "undefined" &&
-  window.location.hostname.startsWith("monitoring");
-
-const isAgentContextHost =
-  typeof window !== "undefined" &&
-  (window.location.hostname.startsWith("agent-context") ||
-    window.location.hostname.startsWith("pantomath"));
-
 /** Authenticated app shell: global OpswayTopBar, standalone sidebar rail, and routed page. */
 const DashboardLayout: FunctionComponent = () => {
   const location = useLocation();
@@ -111,29 +102,6 @@ const DashboardLayout: FunctionComponent = () => {
   // Track mobile drawer by pathname so navigating automatically closes it.
   const [openedOnPath, setOpenedOnPath] = useState<string | null>(null);
   const mobileDrawerOpen = openedOnPath === location.pathname;
-
-  const isMonitoringContext =
-    isMonitoringHost ||
-    (typeof window !== "undefined" &&
-      !window.location.hostname.startsWith("my") &&
-      (location.pathname.startsWith("/monitors") ||
-        location.pathname.startsWith("/alerting") ||
-        location.pathname.startsWith("/incidents") ||
-        location.pathname.startsWith("/maintenance") ||
-        location.pathname.startsWith("/status-pages") ||
-        location.pathname.startsWith("/reports") ||
-        location.pathname === "/info/monitoring"));
-
-  const isAgentContextContext =
-    isAgentContextHost ||
-    location.pathname.startsWith("/agent-context") ||
-    location.pathname.startsWith("/pantomath") ||
-    (typeof window !== "undefined" &&
-      !window.location.hostname.startsWith("my") &&
-      (location.pathname === "/products" ||
-        location.pathname === "/mcp" ||
-        location.pathname === "/info/agent-context" ||
-        location.pathname === "/info/pantomath"));
 
   const currentApp: OpswayAppId = "hub";
   const guideHref = "/info/hub";

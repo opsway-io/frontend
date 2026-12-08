@@ -9,6 +9,41 @@ export function getHubApiUrl(): string {
 
 let productTokenGetter: (() => Promise<string | null>) | null = null;
 let productSessionRefresher: (() => Promise<void>) | null = null;
+let dataPlaneProxyBase: string | null = null;
+
+export function setDataPlaneProxyBase(base: string | null) {
+  dataPlaneProxyBase = base ? base.replace(/\/+$/, "") : null;
+}
+
+export async function resolveMonitoringDataPlane(
+  teamId?: number | null,
+): Promise<string | null> {
+  if (!teamId) {
+    setDataPlaneProxyBase(null);
+    return null;
+  }
+  const hubBase = getHubApiUrl();
+  try {
+    const res = await fetch(
+      `${hubBase}/v1/teams/${teamId}/data-planes/monitoring`,
+      { credentials: "include" },
+    );
+    if (!res.ok) {
+      setDataPlaneProxyBase(null);
+      return null;
+    }
+    const data = (await res.json()) as { mode?: string };
+    if (data.mode === "byoc_tunnel") {
+      const proxyBase = `${hubBase}/v1/teams/${teamId}/data-planes/monitoring/proxy`;
+      setDataPlaneProxyBase(proxyBase);
+      return proxyBase;
+    }
+  } catch {
+    // Fall back to direct Managed SaaS on network errors.
+  }
+  setDataPlaneProxyBase(null);
+  return null;
+}
 
 export function setProductTokenProvider(
   getter: (() => Promise<string | null>) | null,
@@ -42,6 +77,16 @@ export function isHubRoute(url?: string): boolean {
   if (!url) return false;
   const cleanPath = url.split("?")[0];
 
+  // AI incident investigations live on Opsway Hub / Autonomous Agents, not standalone Monitoring.
+  if (
+    /^\/v1\/teams\/[^/]+\/incidents\/[^/]+\/investigations(\/|$)/.test(
+      cleanPath,
+    ) ||
+    /^\/v1\/teams\/[^/]+\/investigations(\/|$)/.test(cleanPath)
+  ) {
+    return true;
+  }
+
   if (
     /^\/v1\/teams\/[^/]+\/(settings|monitors|incidents|alerting|escalation|heartbeats|maintenance|status-pages|changelogs|reports|metrics)(\/|$)/.test(
       cleanPath,
@@ -58,7 +103,8 @@ export function isHubRoute(url?: string): boolean {
 /**
  * Shared axios instance for the Monitoring app. Automatically routes Hub
  * control-plane requests to HUB_API_URL (cookie auth) and standalone product
- * API requests to API_BASE_URL (Hub-issued RS256 Bearer JWT).
+ * API requests to API_BASE_URL (Hub-issued RS256 Bearer JWT) or to the Hub
+ * BYOC reverse-tunnel proxy when BYOC Data Plane mode is active.
  */
 const client = create({
   baseURL: env.API_BASE_URL,
@@ -71,6 +117,12 @@ client.interceptors.request.use(async (config) => {
 
   if (isHubRoute(config.url)) {
     config.baseURL = hubBase;
+    config.withCredentials = true;
+    return config;
+  }
+
+  if (dataPlaneProxyBase) {
+    config.baseURL = dataPlaneProxyBase;
     config.withCredentials = true;
     return config;
   }

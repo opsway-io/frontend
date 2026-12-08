@@ -12,14 +12,12 @@ import { isAxiosError } from "axios";
 import { enqueueSnackbar } from "notistack";
 import { FormEvent, FunctionComponent, useState } from "react";
 import { IoSparklesOutline } from "react-icons/io5";
-import { Link } from "react-router-dom";
 import {
   IGetTeamResponse,
   testTeamIntegration,
 } from "../../../../api/endpoints/teams";
 import SettingsCard from "../../../../components/SettingsCard/SettingsCard";
 import { useMutateCurrentTeam } from "../../../../hooks/team.query";
-import { getSubdomainMode } from "../../../../routes/subdomain";
 import { INTEGRATION_FIELDS, IntegrationKey } from "../integrationFields";
 import { toTeamUpdateRequest } from "../teamUpdateRequest";
 
@@ -86,9 +84,6 @@ const IntegrationsCard: FunctionComponent<IntegrationsCardProps> = ({
     }
   };
 
-  const subdomainMode = getSubdomainMode();
-  const isHubOrLocal = subdomainMode === "hub" || subdomainMode === "local";
-
   return (
     <Stack spacing={2}>
       <form onSubmit={handleSubmit}>
@@ -134,27 +129,15 @@ const IntegrationsCard: FunctionComponent<IntegrationsCardProps> = ({
         color="neutral"
         startDecorator={<IoSparklesOutline size={18} />}
         endDecorator={
-          isHubOrLocal ? (
-            <Button
-              size="sm"
-              variant="outlined"
-              color="neutral"
-              component={Link}
-              to="/agents?tab=policies"
-            >
-              Agent Policies
-            </Button>
-          ) : (
-            <Button
-              size="sm"
-              variant="outlined"
-              color="neutral"
-              component="a"
-              href="https://my.opsway.eu/agents?tab=policies"
-            >
-              Agent Policies ↗
-            </Button>
-          )
+          <Button
+            size="sm"
+            variant="outlined"
+            color="neutral"
+            component="a"
+            href="https://agents.opsway.eu/?tab=policies"
+          >
+            Agent Policies ↗
+          </Button>
         }
       >
         <Typography level="body-xs" textColor="text.secondary">

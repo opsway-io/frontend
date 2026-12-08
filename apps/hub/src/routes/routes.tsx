@@ -67,6 +67,9 @@ const SettingsApiKeysTab = lazy(
 const SettingsDataPlanesTab = lazy(
   () => import("../pages/Dashboard/Settings/tabs/DataPlanesTab"),
 );
+const SettingsAuditLogsTab = lazy(
+  () => import("../pages/Dashboard/Settings/tabs/AuditLogsTab"),
+);
 const ServiceCatalogPage = lazy(
   () => import("../pages/Dashboard/Services/ServiceCatalogPage"),
 );
@@ -184,6 +187,7 @@ const Routes: FunctionComponent = () => {
             <Route path="integrations" element={<SettingsIntegrationsTab />} />
             <Route path="api-keys" element={<SettingsApiKeysTab />} />
             <Route path="data-planes" element={<SettingsDataPlanesTab />} />
+            <Route path="audit-logs" element={<SettingsAuditLogsTab />} />
             <Route
               path="ai-agent"
               element={

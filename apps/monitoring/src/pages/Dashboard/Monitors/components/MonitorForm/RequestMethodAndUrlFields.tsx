@@ -6,7 +6,6 @@ import {
   Option,
   Select,
   Stack,
-  Typography,
 } from "@mui/joy";
 import { FunctionComponent } from "react";
 import { Controller, useFormContext, useWatch } from "react-hook-form";
@@ -70,18 +69,8 @@ const RequestMethodAndUrlFields: FunctionComponent<
                 <Option
                   key={option.value}
                   value={option.value}
-                  disabled={option.disabled}
                 >
                   {option.label}
-                  {option.disabled && (
-                    <Typography
-                      level="body-xs"
-                      textColor="text.tertiary"
-                      sx={{ ml: "auto", pl: 2 }}
-                    >
-                      Coming soon
-                    </Typography>
-                  )}
                 </Option>
               ))}
             </Select>

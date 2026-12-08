@@ -39,6 +39,9 @@ import KeyboardArrowDownIcon from "@mui/icons-material/KeyboardArrowDown";
 import KeyboardArrowUpIcon from "@mui/icons-material/KeyboardArrowUp";
 import FilterListIcon from "@mui/icons-material/FilterList";
 import RefreshIcon from "@mui/icons-material/Refresh";
+import DeleteOutlineIcon from "@mui/icons-material/DeleteOutlined";
+import AutoAwesomeIcon from "@mui/icons-material/AutoAwesome";
+import SubjectIcon from "@mui/icons-material/Subject";
 import { useAuth0 } from "@auth0/auth0-react";
 import {
   AreaChart,
@@ -50,13 +53,16 @@ import {
   ResponsiveContainer,
   Legend,
 } from "recharts";
-import { OpswayTopBar } from "@opsway/shell";
+import {
+  OpswayQuotaBanner,
+  OpswayTopBar,
+  getHubBillingUrl,
+  getHubSettingsUrl,
+  getHubTeamUrl,
+} from "@opsway/shell";
 import { opswayTheme } from "../components/theme";
 import { LogSearchViewMode, Sidebar } from "../components/Sidebar";
 import { LogSearchGuide } from "../components/LogSearchGuide";
-import { BillingPanel } from "../components/BillingPanel";
-import { SettingsPanel, SettingsTabId } from "../components/SettingsPanel";
-import { TeamPanel } from "../components/TeamPanel";
 import { RetentionPoliciesPanel } from "../components/RetentionPoliciesPanel";
 import { McpIngestionPanel } from "../components/McpIngestionPanel";
 import {
@@ -144,40 +150,41 @@ export default function Home() {
   const isByocRef = useRef<boolean>(false);
   const [viewMode, setViewMode] = useState<LogSearchViewMode>(() => {
     if (typeof window === "undefined") return "logs";
-    const v = new URLSearchParams(window.location.search).get("view");
+    const params = new URLSearchParams(window.location.search);
+    const v = params.get("view");
+    if (v === "billing") {
+      window.location.replace(getHubBillingUrl("log_search"));
+      return "logs";
+    }
+    if (v === "team") {
+      window.location.replace(getHubTeamUrl());
+      return "logs";
+    }
+    if (v === "settings") {
+      const tab = params.get("tab");
+      const targetTab =
+        tab === "integrations" || tab === "api-keys" ? tab : "general";
+      window.location.replace(getHubSettingsUrl(targetTab));
+      return "logs";
+    }
     if (
       v === "policies" ||
       v === "mcp" ||
       v === "guide" ||
-      v === "billing" ||
-      v === "team" ||
-      v === "settings" ||
       v === "dashboard"
     ) {
       return v;
     }
     return "logs";
   });
-  const [settingsTab, setSettingsTab] = useState<SettingsTabId>(() => {
-    if (typeof window === "undefined") return "general";
-    const params = new URLSearchParams(window.location.search);
-    const t = params.get("tab");
-    if (t === "general" || t === "integrations" || t === "api-keys") {
-      return t;
-    }
-    return "general";
-  });
 
-  // Keep browser URL synchronized with viewMode & settingsTab so refreshes and bookmarks preserve navigation state.
+  // Keep browser URL synchronized with viewMode so refreshes and bookmarks preserve navigation state.
   useEffect(() => {
     if (typeof window === "undefined") return;
     const params = new URLSearchParams(window.location.search);
     if (viewMode === "logs") {
       params.delete("view");
       params.delete("tab");
-    } else if (viewMode === "settings") {
-      params.set("view", "settings");
-      params.set("tab", settingsTab);
     } else {
       params.set("view", viewMode);
       params.delete("tab");
@@ -187,7 +194,7 @@ export default function Home() {
     if (nextUrl !== `${window.location.pathname}${window.location.search}`) {
       window.history.replaceState(null, "", nextUrl);
     }
-  }, [viewMode, settingsTab]);
+  }, [viewMode]);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -198,24 +205,35 @@ export default function Home() {
         v === "policies" ||
         v === "mcp" ||
         v === "guide" ||
-        v === "billing" ||
-        v === "team" ||
-        v === "settings" ||
         v === "dashboard"
       ) {
         setViewMode(v);
       } else {
         setViewMode("logs");
       }
-      const t = params.get("tab");
-      if (t === "general" || t === "integrations" || t === "api-keys") {
-        setSettingsTab(t);
-      }
     };
     window.addEventListener("popstate", handlePopState);
     return () => window.removeEventListener("popstate", handlePopState);
   }, []);
   const [expandedLogId, setExpandedLogId] = useState<string | number | null>(null);
+  const [semanticMode, setSemanticMode] = useState(false);
+  const [logContextByRow, setLogContextByRow] = useState<
+    Record<
+      string,
+      {
+        loading: boolean;
+        error?: string;
+        entries?: Array<{
+          timestamp: string;
+          level: string;
+          service: string;
+          message: string;
+          is_target?: boolean;
+          relative_ms_to_target?: number;
+        }>;
+      }
+    >
+  >({});
 
   // Live Tailing
   const [isLive, setIsLive] = useState(false);
@@ -227,19 +245,7 @@ export default function Home() {
 
   // Quick service filter
   const [selectedService, setSelectedService] = useState<string | null>(null);
-  const [availableServices, setAvailableServices] = useState<string[]>([
-    "api",
-    "prober",
-    "scheduler",
-    "alerter",
-    "postgres",
-    "redis",
-    "forecaster",
-    "milvus",
-    "dashboard",
-    "status-page",
-    "website",
-  ]);
+  const [availableServices, setAvailableServices] = useState<string[]>([]);
 
   // Sidebar rail collapsed & mobile drawer
   const [collapsed, setCollapsed] = useState(false);
@@ -281,8 +287,7 @@ export default function Home() {
         console.warn("Auth0 silent token acquisition failed", e);
       }
     }
-    // 5. Default fallback for internal / dev mode
-    return "opsway_dev_session_token";
+    return "";
   };
 
   const apiFetch = (path: string, init: RequestInit = {}) => {
@@ -316,48 +321,12 @@ export default function Home() {
       });
       if (res.ok) {
         const data = await res.json();
-        if (Array.isArray(data?.services) && data.services.length > 0) {
-          const core = [
-            "api",
-            "prober",
-            "scheduler",
-            "alerter",
-            "postgres",
-            "redis",
-            "forecaster",
-            "milvus",
-            "dashboard",
-            "status-page",
-            "website",
-          ];
-          const hidden = new Set([
-            "csi-attacher",
-            "csi-provisioner",
-            "csi-resizer",
-            "frr",
-            "frr-metrics",
-            "frr-status",
-            "speaker",
-            "node-exporter",
-            "log-search-evaluator",
-            "alert-manager",
-            "proxmox-csi-proxmox-csi-plugin-controller",
-            "proxmox-csi-proxmox-csi-plugin-node",
-            "reloader",
-            "controller",
-            "manager",
-            "proxy",
-            "ingress-controller",
-            "datanode",
-            "clickhouse-backup",
-          ]);
-          const merged = Array.from(
-            new Set([
-              ...core,
-              ...data.services.filter((s: string) => s && !hidden.has(s)),
-            ])
+        if (Array.isArray(data?.services)) {
+          const rawServices: string[] = (data.services as unknown[]).filter(
+            (s): s is string => typeof s === "string" && s.trim().length > 0,
           );
-          setAvailableServices(merged);
+          const tenantServices = Array.from(new Set(rawServices)).sort();
+          setAvailableServices(tenantServices);
         }
       }
     } catch (e) {
@@ -388,6 +357,75 @@ export default function Home() {
     }
   };
 
+  const handleDeleteSavedQuery = async (id: string) => {
+    try {
+      const token = await getEffectiveToken();
+      const res = await apiFetch(`/v1/saved-queries/${encodeURIComponent(id)}`, {
+        method: "DELETE",
+        headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+      });
+      if (res.ok) {
+        setSavedQueries((prev) => prev.filter((sq) => sq.id !== id));
+      }
+    } catch (e) {
+      console.error("Failed to delete saved query", e);
+    }
+  };
+
+  const handleLoadLogContext = async (rowKey: string, log: LogEvent) => {
+    setLogContextByRow((prev) => ({
+      ...prev,
+      [rowKey]: { loading: true },
+    }));
+    try {
+      const token = await getEffectiveToken();
+      const res = await apiFetch("/v1/logs/context", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+        body: JSON.stringify({
+          timestamp: log.timestamp,
+          service_name: log.service || undefined,
+          lines_before: 10,
+          lines_after: 10,
+        }),
+      });
+      if (!res.ok) {
+        throw new Error(`Context request failed (${res.status})`);
+      }
+      const data = await res.json();
+      const entries = (Array.isArray(data?.logs) ? data.logs : []).map(
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        (item: any) => {
+          const entry = item.log || item;
+          return {
+            timestamp: new Date(entry.timestamp || Date.now()).toISOString(),
+            level: (entry.log_level || entry.level || "INFO").toUpperCase(),
+            service: entry.service_name || entry.service || "default",
+            message: entry.message || entry.content || "",
+            is_target: Boolean(item.is_target),
+            relative_ms_to_target: item.relative_ms_to_target,
+          };
+        },
+      );
+      setLogContextByRow((prev) => ({
+        ...prev,
+        [rowKey]: { loading: false, entries },
+      }));
+    } catch (err) {
+      setLogContextByRow((prev) => ({
+        ...prev,
+        [rowKey]: {
+          loading: false,
+          error:
+            err instanceof Error ? err.message : "Failed to load surrounding context.",
+        },
+      }));
+    }
+  };
+
   const handleSearch = async (
     overrideQuery?: string,
     targetLimit?: number,
@@ -414,6 +452,55 @@ export default function Home() {
       else if (effRange === "all") {
         startTs = undefined;
         finalEndTs = undefined;
+      }
+
+      if (semanticMode && activeQuery.trim().length > 0) {
+        const semRes = await apiFetch("/v1/search/semantic", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            ...(token ? { Authorization: `Bearer ${token}` } : {}),
+          },
+          body: JSON.stringify({
+            query: activeQuery.trim(),
+            service_name: selectedService || undefined,
+            start_time: startTs ? new Date(startTs).toISOString() : undefined,
+            end_time: finalEndTs ? new Date(finalEndTs).toISOString() : undefined,
+            limit: effLimit,
+          }),
+        });
+        if (semRes.ok) {
+          const semData = await semRes.json();
+          const mappedLogs: LogEvent[] = (
+            Array.isArray(semData?.results) ? semData.results : []
+          ).map(
+            // eslint-disable-next-line @typescript-eslint/no-explicit-any
+            (item: any, idx: number) => {
+              const d = item.log || item;
+              let parsedLabels = d.labels;
+              if (typeof d.labels === "string") {
+                try {
+                  parsedLabels = JSON.parse(d.labels);
+                } catch {
+                  parsedLabels = d.labels;
+                }
+              }
+              return {
+                ...d,
+                score: item.score,
+                labels: parsedLabels,
+                id: d.id || d.log_id || `${d.timestamp}-${idx}`,
+                level: (d.log_level || d.level || "INFO").toUpperCase(),
+                timestamp: new Date(d.timestamp).toISOString(),
+                service: d.service || d.service_name || "default",
+                message: d.message || d.content || JSON.stringify(d),
+              };
+            },
+          );
+          setLogs(mappedLogs);
+          setTotalMatches(semData?.total_returned ?? mappedLogs.length);
+        }
+        return;
       }
 
       // Fetch logs and histogram concurrently
@@ -528,22 +615,27 @@ export default function Home() {
 
     try {
       const token = await getEffectiveToken();
+      const activeBase = apiBaseRef.current;
       const backendHost =
-        API_BASE ||
+        activeBase ||
         (typeof window !== "undefined" && window.location.port === "3000"
           ? "http://localhost:8080"
           : typeof window !== "undefined"
           ? window.location.origin
           : "");
       const tokenUrl = new URL(`${backendHost}/v1/logs/tail`);
-      tokenUrl.searchParams.append("token", token);
+      if (token && !isByocRef.current) {
+        tokenUrl.searchParams.append("token", token);
+      }
       const effService =
         overrideService !== undefined ? overrideService : selectedService;
       if (effService) {
         tokenUrl.searchParams.append("service", effService);
       }
 
-      const es = new EventSource(tokenUrl.toString());
+      const es = new EventSource(tokenUrl.toString(), {
+        withCredentials: isByocRef.current,
+      });
       es.addEventListener("message", (e) => {
         try {
           const raw = JSON.parse(e.data);
@@ -742,7 +834,7 @@ export default function Home() {
       setAgentNotice({
         severity: "success",
         text: `Autonomous Agent investigation ${inv?.uuid || ""} started for "${svc}".`,
-        link: "https://my.opsway.eu/agents",
+        link: "https://agents.opsway.eu",
       });
     } catch (err) {
       setAgentNotice({
@@ -813,8 +905,8 @@ export default function Home() {
       }
       setAgentNotice({
         severity: "success",
-        text: `Created Autonomous Agent trigger "${ruleName.trim()}" for query "${activeQuery}". Manage it in Retention & Policies or Opsway Hub.`,
-        link: "https://my.opsway.eu/agents?tab=triggers",
+        text: `Created Autonomous Agent trigger "${ruleName.trim()}" for query "${activeQuery}". Manage it in Retention & Policies or Autonomous Agents.`,
+        link: "https://agents.opsway.eu/?tab=triggers",
       });
     } catch (err) {
       setAgentNotice({
@@ -875,19 +967,6 @@ export default function Home() {
       stopLiveTailing();
       setViewMode("guide");
     },
-    onSelectBilling: () => {
-      stopLiveTailing();
-      setViewMode("billing");
-    },
-    onSelectTeam: () => {
-      stopLiveTailing();
-      setViewMode("team");
-    },
-    onSelectSettings: () => {
-      stopLiveTailing();
-      setSettingsTab("general");
-      setViewMode("settings");
-    },
     onToggleLive: toggleLiveTailing,
   };
 
@@ -934,6 +1013,12 @@ export default function Home() {
           onOpenMobileMenu={() => setMobileMenuOpen(true)}
         />
 
+        <OpswayQuotaBanner
+          product="log_search"
+          teamId={opswaySession?.teamId}
+          hubApiUrl={OPSWAY_API_URL}
+        />
+
         {/* Mobile sidebar drawer (< md) */}
         <Drawer
           open={mobileMenuOpen}
@@ -970,38 +1055,19 @@ export default function Home() {
           {/* Main scrollable workspace (mirrors DashboardLayout + Container) */}
           <main className="flex-1 min-w-0 h-full overflow-auto">
           <div className="w-full max-w-[1600px] mx-auto px-4 py-4 md:px-6 md:pt-8 md:pb-12 flex flex-col gap-4">
-            {viewMode === "billing" ? (
-              <BillingPanel
-                onOpenPolicies={() => {
-                  stopLiveTailing();
-                  setViewMode("policies");
-                }}
-              />
-            ) : viewMode === "policies" ? (
+            {viewMode === "policies" ? (
               <RetentionPoliciesPanel
                 getAccessToken={getEffectiveToken}
                 onOpenBilling={() => {
-                  stopLiveTailing();
-                  setViewMode("billing");
+                  window.location.assign(getHubBillingUrl("log_search"));
                 }}
               />
             ) : viewMode === "mcp" ? (
               <McpIngestionPanel
                 onOpenApiKeys={() => {
-                  stopLiveTailing();
-                  setSettingsTab("api-keys");
-                  setViewMode("settings");
+                  window.location.assign(getHubSettingsUrl("api-keys"));
                 }}
               />
-            ) : viewMode === "settings" ? (
-              <SettingsPanel
-                activeTab={settingsTab}
-                onSelectTab={(tab) => {
-                  setSettingsTab(tab);
-                }}
-              />
-            ) : viewMode === "team" ? (
-              <TeamPanel />
             ) : viewMode === "guide" ? (
               <LogSearchGuide
                 onOpenErrorLogs={() => {
@@ -1070,15 +1136,29 @@ export default function Home() {
                           setSavedQueriesAnchor(null);
                           handleSearch(sq.query_string);
                         }}
+                        sx={{ display: "flex", justifyContent: "space-between", gap: 1 }}
                       >
                         <div className="flex flex-col min-w-0">
                           <span className="font-medium text-sm text-[#e7e9ee]">
                             {sq.name}
                           </span>
-                          <span className="text-xs text-[#7c8494] font-mono truncate max-w-[220px]">
+                          <span className="text-xs text-[#7c8494] font-mono truncate max-w-[200px]">
                             {sq.query_string}
                           </span>
                         </div>
+                        <Tooltip title="Delete saved query">
+                          <IconButton
+                            size="small"
+                            aria-label={`Delete saved query ${sq.name}`}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              void handleDeleteSavedQuery(sq.id);
+                            }}
+                            sx={{ color: "#7c8494", "&:hover": { color: "#efb3b3" } }}
+                          >
+                            <DeleteOutlineIcon fontSize="small" />
+                          </IconButton>
+                        </Tooltip>
                       </MenuItem>
                     ))
                   )}
@@ -1160,7 +1240,11 @@ export default function Home() {
                   <TextField
                     fullWidth
                     size="small"
-                    placeholder="Enter query: service = 'api' AND level = 'ERROR' or SELECT * FROM logs..."
+                    placeholder={
+                      semanticMode
+                        ? "Semantic search: e.g. database connection pool exhausted during checkout..."
+                        : "Enter query: service = 'api' AND level = 'ERROR' or SELECT * FROM logs..."
+                    }
                     value={query}
                     disabled={isLive}
                     onChange={(e) => setQuery(e.target.value)}
@@ -1169,11 +1253,42 @@ export default function Home() {
                       input: {
                         startAdornment: (
                           <InputAdornment position="start">
-                            <SearchIcon sx={{ color: "#a3aab7", fontSize: 18 }} />
+                            {semanticMode ? (
+                              <AutoAwesomeIcon sx={{ color: "#c992d9", fontSize: 18 }} />
+                            ) : (
+                              <SearchIcon sx={{ color: "#a3aab7", fontSize: 18 }} />
+                            )}
                           </InputAdornment>
                         ),
                         endAdornment: (
                           <InputAdornment position="end">
+                            <Tooltip
+                              title={
+                                semanticMode
+                                  ? "Semantic Vector Search enabled — click to switch back to structured SQL/LogQL"
+                                  : "Switch to Semantic Vector Search (natural language)"
+                              }
+                            >
+                              <Button
+                                size="small"
+                                variant={semanticMode ? "contained" : "text"}
+                                onClick={() => setSemanticMode((prev) => !prev)}
+                                startIcon={<AutoAwesomeIcon sx={{ fontSize: 14 }} />}
+                                sx={{
+                                  mr: 0.5,
+                                  px: 1,
+                                  minWidth: "auto",
+                                  fontSize: "0.7rem",
+                                  fontWeight: 600,
+                                  textTransform: "none",
+                                  bgcolor: semanticMode ? "rgba(168, 113, 183, 0.25)" : "transparent",
+                                  color: semanticMode ? "#e4b4f0" : "#a3aab7",
+                                  "&:hover": { bgcolor: "rgba(168, 113, 183, 0.18)" },
+                                }}
+                              >
+                                Semantic
+                              </Button>
+                            </Tooltip>
                             <Tooltip title="Save query">
                               <IconButton
                                 size="small"
@@ -1730,7 +1845,68 @@ export default function Home() {
                                           ? "Launching AI Agent…"
                                           : "Investigate with AI Agent"}
                                       </Button>
+                                      <Button
+                                        size="small"
+                                        variant="outlined"
+                                        startIcon={<SubjectIcon sx={{ fontSize: 14 }} />}
+                                        disabled={Boolean(logContextByRow[String(rowKey)]?.loading)}
+                                        onClick={() => void handleLoadLogContext(String(rowKey), log)}
+                                        sx={{
+                                          fontSize: "0.72rem",
+                                          fontWeight: 600,
+                                          textTransform: "none",
+                                          borderColor: "rgba(81, 133, 165, 0.5)",
+                                          color: "#adc9dc",
+                                          "&:hover": {
+                                            borderColor: "#5185a5",
+                                            bgcolor: "rgba(81, 133, 165, 0.14)",
+                                          },
+                                        }}
+                                      >
+                                        {logContextByRow[String(rowKey)]?.loading
+                                          ? "Loading Context…"
+                                          : "View Surrounding Context"}
+                                      </Button>
                                     </div>
+                                    {logContextByRow[String(rowKey)]?.error && (
+                                      <Alert severity="error" sx={{ mb: 1.5, py: 0.25 }}>
+                                        {logContextByRow[String(rowKey)]?.error}
+                                      </Alert>
+                                    )}
+                                    {logContextByRow[String(rowKey)]?.entries && (
+                                      <div className="mb-3 p-2.5 rounded-[10px] bg-[#14171c] border border-white/[0.08]">
+                                        <Typography
+                                          sx={{
+                                            fontSize: "0.72rem",
+                                            fontWeight: 600,
+                                            color: "#adc9dc",
+                                            mb: 1,
+                                            textTransform: "uppercase",
+                                            letterSpacing: "0.04em",
+                                          }}
+                                        >
+                                          Surrounding Log Context ({logContextByRow[String(rowKey)]?.entries?.length || 0} lines)
+                                        </Typography>
+                                        <div className="space-y-1 max-h-56 overflow-y-auto font-mono text-xs">
+                                          {logContextByRow[String(rowKey)]?.entries?.map((ctx, cIdx) => (
+                                            <div
+                                              key={cIdx}
+                                              className={`px-2 py-1 rounded flex gap-2 ${
+                                                ctx.is_target
+                                                  ? "bg-[rgba(168,113,183,0.18)] border border-[rgba(168,113,183,0.4)] text-[#e7e9ee]"
+                                                  : "text-[#a3aab7]"
+                                              }`}
+                                            >
+                                              <span className="shrink-0 text-[#7c8494]">
+                                                {new Date(ctx.timestamp).toLocaleTimeString()}
+                                              </span>
+                                              <span className="shrink-0 font-semibold">{ctx.level}</span>
+                                              <span className="break-all">{ctx.message}</span>
+                                            </div>
+                                          ))}
+                                        </div>
+                                      </div>
+                                    )}
                                     <pre className="p-3 rounded-[10px] bg-[#191c22] border border-white/[0.08] text-xs font-mono text-[#d5d9e0] overflow-x-auto max-h-60">
                                       {JSON.stringify(log, null, 2)}
                                     </pre>

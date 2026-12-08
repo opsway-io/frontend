@@ -1,7 +1,11 @@
 import { Box, CircularProgress } from "@mui/joy";
 import { useOpswaySession } from "@opsway/shell";
 import { FunctionComponent, ReactNode, useEffect, useState } from "react";
-import { setProductTokenProvider } from "../api/client";
+import {
+  resolvePantomathDataPlane,
+  setDataPlaneProxyBase,
+  setProductTokenProvider,
+} from "../api/client";
 import useAuthenticationStore from "../hooks/authentication.store";
 
 interface HubSessionBridgeProps {
@@ -46,9 +50,13 @@ const HubSessionBridge: FunctionComponent<HubSessionBridgeProps> = ({
       if (store.currentTeamId !== nextTeamId) {
         store.setCurrentTeamID(nextTeamId);
       }
+      void resolvePantomathDataPlane(session.activeTeamId);
     } else if (store.currentUserId || store.currentTeamId) {
       store.setCurrentUserID(undefined);
       store.setCurrentTeamID(undefined);
+      setDataPlaneProxyBase(null);
+    } else {
+      setDataPlaneProxyBase(null);
     }
 
     setHydrated(true);

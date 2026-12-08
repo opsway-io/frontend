@@ -1,13 +1,12 @@
 import { Alert, Box, Button, Typography } from "@mui/joy";
+import { getHubBillingUrl } from "@opsway/shell";
 import { FunctionComponent } from "react";
 import { IoWarningOutline } from "react-icons/io5";
-import { Link, useLocation } from "react-router-dom";
+import { useLocation } from "react-router-dom";
 import { useTeamUsage } from "../../hooks/suite.query";
-import { getSubdomainMode } from "../../routes/subdomain";
 
 /**
- * Global top banner shown across the dashboard when an active product enters GRACE or THROTTLED state.
- * Hidden on /billing since the user is already viewing quotas and plan controls.
+ * Global top banner shown across the Autonomous Agents app when the product enters GRACE or THROTTLED state.
  */
 const QuotaBanner: FunctionComponent = () => {
   const location = useLocation();
@@ -15,18 +14,10 @@ const QuotaBanner: FunctionComponent = () => {
 
   if (location.pathname.startsWith("/billing")) return null;
 
-  const subdomainMode = getSubdomainMode();
-  const scopedProduct =
-    subdomainMode === "monitoring"
-      ? "monitoring"
-      : subdomainMode === "agent-context"
-        ? "pantomath"
-        : null;
-
   const activeAlerts = (usage?.enforcement ?? []).filter(
     (e) =>
       (e.state === "THROTTLED" || e.state === "GRACE") &&
-      (!scopedProduct || e.product === scopedProduct),
+      e.product === "managed_agent",
   );
 
   if (activeAlerts.length === 0) return null;
@@ -53,8 +44,8 @@ const QuotaBanner: FunctionComponent = () => {
           size="sm"
           variant="solid"
           color={isThrottled ? "danger" : "warning"}
-          component={Link}
-          to="/billing"
+          component="a"
+          href={getHubBillingUrl("managed_agent")}
           sx={{ flexShrink: 0 }}
         >
           Manage Usage &amp; Plan

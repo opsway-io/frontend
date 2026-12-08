@@ -1,20 +1,11 @@
-import { Box, Container, Typography } from "@mui/joy";
+import { Box, Chip, Container, Typography } from "@mui/joy";
 import { FunctionComponent } from "react";
 
-const companies: { name: string; src: string }[] = [
-  { name: "Airbnb", src: "https://cdn.worldvectorlogo.com/logos/airbnb-2.svg" },
-  {
-    name: "Spotify",
-    src: "https://cdn.worldvectorlogo.com/logos/spotify-2.svg",
-  },
-  {
-    name: "Coinbase",
-    src: "https://cdn.worldvectorlogo.com/logos/coinbase.svg",
-  },
-  { name: "Lyft", src: "https://cdn.worldvectorlogo.com/logos/lyft.svg" },
-  { name: "Plex", src: "https://cdn.worldvectorlogo.com/logos/plex.svg" },
-  { name: "Unity", src: "https://cdn.worldvectorlogo.com/logos/unity-69.svg" },
-  { name: "Zendesk", src: "https://cdn.worldvectorlogo.com/logos/zendesk.svg" },
+const platformHighlights: { label: string; detail: string }[] = [
+  { label: "EU-Hosted", detail: "GDPR-aligned infrastructure in DE & DK" },
+  { label: "Dual-Mode BYOC", detail: "Managed SaaS or outbound reverse tunnel" },
+  { label: "Open Standards", detail: "OTLP, Prometheus, Grafana Loki & FastMCP" },
+  { label: "Zero Lock-In", detail: "Terraform provider & Helm charts included" },
 ];
 
 const SocialProof: FunctionComponent = () => (
@@ -26,31 +17,34 @@ const SocialProof: FunctionComponent = () => (
       textAlign="center"
       sx={{ mb: { xs: 3, md: 4 } }}
     >
-      Teams of all sizes rely on opsway
+      Built for European engineering &amp; SRE teams on open observability standards
     </Typography>
     <Box
       sx={{
-        display: "flex",
-        flexWrap: "wrap",
-        justifyContent: "center",
-        alignItems: "center",
-        columnGap: { xs: 4, md: 6 },
-        rowGap: 3,
-        "& img": {
-          height: { xs: 22, md: 28 },
-          maxWidth: 120,
-          filter: "brightness(0) invert(1)",
-          opacity: 0.4,
-        },
+        display: "grid",
+        gridTemplateColumns: { xs: "1fr", sm: "repeat(2, 1fr)", md: "repeat(4, 1fr)" },
+        gap: 2,
       }}
     >
-      {companies.map((company) => (
+      {platformHighlights.map((item) => (
         <Box
-          key={company.name}
-          component="img"
-          src={company.src}
-          alt={company.name}
-        />
+          key={item.label}
+          sx={{
+            p: 2,
+            borderRadius: "lg",
+            border: "1px solid",
+            borderColor: "divider",
+            bgcolor: "background.surface",
+            textAlign: "center",
+          }}
+        >
+          <Chip size="sm" variant="soft" color="primary" sx={{ mb: 1 }}>
+            {item.label}
+          </Chip>
+          <Typography level="body-xs" textColor="text.secondary">
+            {item.detail}
+          </Typography>
+        </Box>
       ))}
     </Box>
   </Container>

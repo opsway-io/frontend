@@ -1,4 +1,4 @@
-export type SubdomainMode = "hub" | "monitoring" | "agent-context" | "local";
+export type SubdomainMode = "hub" | "monitoring" | "agent-context" | "agents" | "local";
 
 /**
  * Resolves the active product subdomain mode from the browser hostname.
@@ -37,6 +37,10 @@ export function getSubdomainMode(
     normalized.startsWith("pantomath.")
   ) {
     return "agent-context";
+  }
+
+  if (normalized === "agents" || normalized.startsWith("agents.")) {
+    return "agents";
   }
 
   return "hub";

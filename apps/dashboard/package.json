@@ -46,7 +46,6 @@
   },
   "scripts": {
     "dev": "vite",
-    "start:mocked": "VITE_MOCKED=true vite",
     "build": "vite build",
     "lint": "oxlint -c ../../.oxlintrc.json --deny-warnings src",
     "test": "vitest run",

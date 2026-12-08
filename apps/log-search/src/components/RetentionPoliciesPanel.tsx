@@ -1,9 +1,10 @@
 "use client";
 
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   getHubProductSessionToken,
   OPSWAY_API_URL,
+  resolveLogSearchDataPlane,
   resolveOpswaySession,
 } from "../lib/opswayApi";
 
@@ -120,6 +121,8 @@ export function RetentionPoliciesPanel({
   const [testingRuleId, setTestingRuleId] = useState<number | null>(null);
 
   const canManage = myRole === "OWNER" || myRole === "ADMIN";
+  const coldApiBaseRef = useRef<string>(API_BASE);
+  const coldIsByocRef = useRef<boolean>(false);
 
   const resolveToken = useCallback(async () => {
     if (getAccessToken) {
@@ -130,8 +133,7 @@ export function RetentionPoliciesPanel({
       if (stored) return stored;
     }
     const hubToken = await getHubProductSessionToken();
-    if (hubToken) return hubToken;
-    return "opsway_dev_session_token";
+    return hubToken || "";
   }, [getAccessToken]);
 
   const fetchAllData = useCallback(async () => {
@@ -147,13 +149,22 @@ export function RetentionPoliciesPanel({
     const activeTeamId = session.teamId;
     const role = (session.team?.role || "MEMBER").toUpperCase();
 
-    const token = await resolveToken();
+    const [token, dp] = await Promise.all([
+      resolveToken(),
+      resolveLogSearchDataPlane(activeTeamId),
+    ]);
+    const coldBase = dp.mode === "byoc_tunnel" && dp.apiBase ? dp.apiBase : API_BASE;
+    const coldByoc = dp.mode === "byoc_tunnel" && Boolean(dp.apiBase);
+    coldApiBaseRef.current = coldBase;
+    coldIsByocRef.current = coldByoc;
+
     const [settingsRes, coldRes, triggersRes] = await Promise.all([
       fetch(`${OPSWAY_API_URL}/v1/teams/${activeTeamId}/log-settings`, {
         credentials: "include",
       }),
-      fetch(`${API_BASE}/v1/cold-storage`, {
-        headers: { Authorization: `Bearer ${token}` },
+      fetch(`${coldBase}/v1/cold-storage`, {
+        credentials: coldByoc ? "include" : undefined,
+        headers: token ? { Authorization: `Bearer ${token}` } : undefined,
       }).catch(() => null),
       fetch(`${OPSWAY_API_URL}/v1/teams/${activeTeamId}/agent-triggers`, {
         credentials: "include",
@@ -354,9 +365,10 @@ export function RetentionPoliciesPanel({
     try {
       const token = await resolveToken();
       const res = await fetch(
-        `${API_BASE}/v1/cold-storage/${encodeURIComponent(date)}`,
+        `${coldApiBaseRef.current}/v1/cold-storage/${encodeURIComponent(date)}`,
         {
-          headers: { Authorization: `Bearer ${token}` },
+          credentials: coldIsByocRef.current ? "include" : undefined,
+          headers: token ? { Authorization: `Bearer ${token}` } : undefined,
         },
       );
       if (!res.ok) {
@@ -385,10 +397,11 @@ export function RetentionPoliciesPanel({
     try {
       const token = await resolveToken();
       const res = await fetch(
-        `${API_BASE}/v1/cold-storage/${encodeURIComponent(date)}/replay`,
+        `${coldApiBaseRef.current}/v1/cold-storage/${encodeURIComponent(date)}/replay`,
         {
           method: "POST",
-          headers: { Authorization: `Bearer ${token}` },
+          credentials: coldIsByocRef.current ? "include" : undefined,
+          headers: token ? { Authorization: `Bearer ${token}` } : undefined,
         },
       );
       const data = await res.json().catch(() => ({}));
@@ -499,7 +512,7 @@ export function RetentionPoliciesPanel({
     setError(null);
     setNotice(null);
     try {
-      const targetSvc = rule.serviceFilter?.trim() || "api";
+      const targetSvc = rule.serviceFilter?.trim() || "all-services";
       const res = await fetch(
         `${OPSWAY_API_URL}/v1/teams/${teamId}/agent-events`,
         {
@@ -1030,7 +1043,7 @@ export function RetentionPoliciesPanel({
             </div>
           </div>
           <a
-            href="https://my.opsway.eu/agents?tab=triggers"
+            href="https://agents.opsway.eu/?tab=triggers"
             className="text-xs text-[#6ba0c2] hover:underline no-underline"
           >
             All Cross-Product Triggers ↗

@@ -411,8 +411,8 @@ curl -X POST "https://logs.opsway.eu/v1/logs" \\
     id: "agents",
     name: "Autonomous SRE Agents & FastMCP Gateway",
     tagline: "Multi-step ReAct incident investigations, federated MCP tool execution & 1-click verified remediation",
-    subdomain: "my.opsway.eu/agents",
-    subdomainUrl: "https://my.opsway.eu/agents",
+    subdomain: "agents.opsway.eu",
+    subdomainUrl: "https://agents.opsway.eu",
     accentColor: "#A871B7",
     softBg: "rgba(168, 113, 183, 0.15)",
     icon: <IoSparklesOutline size={26} />,
@@ -1569,35 +1569,13 @@ export const ProductInfoContent: FunctionComponent<{
 const ProductInfoPage: FunctionComponent = () => {
   const authentication = useAuthenticationStore();
   const isLoggedIn = authentication.isAuthenticated();
-  const isStandaloneMonitoring = isMonitoringSubdomain();
-  const isStandaloneAgentContext = isAgentContextSubdomain();
-  const standaloneProduct: ProductSlug | undefined = isStandaloneMonitoring
-    ? "monitoring"
-    : isStandaloneAgentContext
-      ? "pantomath"
-      : undefined;
-  const isStandalone = Boolean(standaloneProduct);
+  const standaloneProduct: ProductSlug = "agents";
+  const isStandalone = true;
 
-  const pageTitle = isStandaloneMonitoring
-    ? "Monitoring Guide | Opsway"
-    : isStandaloneAgentContext
-      ? "Agent Context Guide | Opsway"
-      : "Product Info & Operational Guides | Opsway";
-  const pageHeader = isStandaloneMonitoring
-    ? "Monitoring Guide"
-    : isStandaloneAgentContext
-      ? "Agent Context Guide"
-      : "Product Info & Operational Guides";
-  const pageDescription = isStandaloneMonitoring
-    ? PRODUCT_DEFINITIONS.monitoring.tagline
-    : isStandaloneAgentContext
-      ? PRODUCT_DEFINITIONS.pantomath.tagline
-      : "Explore what each Opsway product does, when to use specific capabilities, and step-by-step operational playbooks.";
-  const publicTitle = isStandaloneMonitoring
-    ? "Opsway Monitoring | Overview & Documentation"
-    : isStandaloneAgentContext
-      ? "Opsway Agent Context | Overview & Documentation"
-      : "Opsway Product Suite | Overview & Documentation";
+  const pageTitle = "Autonomous Agents Guide | Opsway";
+  const pageHeader = "Autonomous Agents Guide";
+  const pageDescription = PRODUCT_DEFINITIONS.agents.tagline;
+  const publicTitle = "Opsway Autonomous Agents | Overview & Documentation";
 
   if (isLoggedIn) {
     return (

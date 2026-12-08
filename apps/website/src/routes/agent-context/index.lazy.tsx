@@ -32,7 +32,7 @@ const CAPABILITIES = [
     icon: <IoCodeSlashOutline size={22} />,
     title: "Tree-sitter AST Intelligence",
     description:
-      "Parses Python, Go, and TypeScript/JavaScript repositories into structural AST chunks and symbol call graphs rather than naive text splits.",
+      "Parses Python and Go repositories into structural AST chunks and symbol call graphs rather than naive text splits.",
   },
   {
     icon: <IoLayersOutline size={22} />,

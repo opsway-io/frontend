@@ -49,6 +49,12 @@ export const HubOverviewPage: FunctionComponent = () => {
   const incidentCount = activeIncidents?.incidents?.length || 0;
   const serviceCount = serviceCatalog?.services?.length || 0;
   const agentMode = agentConfig?.executionMode || "MANAGED";
+  const agentStatusLabel =
+    agentConfig === undefined
+      ? "Not Configured"
+      : agentConfig.enabled
+        ? "Active"
+        : "Paused";
 
   return (
     <>
@@ -196,7 +202,7 @@ export const HubOverviewPage: FunctionComponent = () => {
                       AUTONOMOUS AGENTS
                     </Typography>
                     <Typography level="h3" sx={{ mt: 0.5 }}>
-                      Active
+                      {agentStatusLabel}
                     </Typography>
                   </Box>
                   <Box
@@ -693,7 +699,7 @@ export const HubOverviewPage: FunctionComponent = () => {
                         Account & Security
                       </Typography>
                       <Typography level="body-xs" textColor="text.tertiary">
-                        Profile, 2FA, API keys
+                        Profile, password &amp; notifications
                       </Typography>
                     </Box>
                   </Stack>
@@ -731,8 +737,8 @@ export const HubOverviewPage: FunctionComponent = () => {
                 </Box>
               </Stack>
               <Button
-                component={Link}
-                to="/agents?tab=gateway"
+                component="a"
+                href="https://agents.opsway.eu/?tab=gateway"
                 variant="outlined"
                 color="neutral"
                 size="sm"

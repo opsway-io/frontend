@@ -8,6 +8,7 @@ const TABS: RouteTab[] = [
   { label: "Integrations", path: "/settings/integrations" },
   { label: "API Keys", path: "/settings/api-keys" },
   { label: "Data Planes", path: "/settings/data-planes" },
+  { label: "Audit Log", path: "/settings/audit-logs" },
 ];
 
 /** Team-wide workspace settings. The route is restricted to admins and owners. */

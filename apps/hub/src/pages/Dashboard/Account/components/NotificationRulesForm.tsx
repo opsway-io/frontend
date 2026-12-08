@@ -159,6 +159,9 @@ const NotificationRulesForm: FunctionComponent<NotificationRulesFormProps> = ({
           >
             Add rule
           </Button>
+          <Typography level="body-xs" textColor="text.tertiary" sx={{ mt: 1 }}>
+            SMS and Voice channels require a verified phone number on your Account General profile.
+          </Typography>
         </Box>
       </SettingsCard>
     </form>

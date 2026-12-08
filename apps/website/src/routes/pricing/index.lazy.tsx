@@ -138,7 +138,7 @@ function Index() {
           </Box>
           <Button
             component="a"
-            href="https://my.opsway.eu/settings/billing"
+            href="https://my.opsway.eu/billing"
             variant="soft"
             color="primary"
             sx={{ flexShrink: 0 }}

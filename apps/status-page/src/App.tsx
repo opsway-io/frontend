@@ -19,6 +19,7 @@ import { FunctionComponent, useEffect, useState } from "react";
 import {
   getPublicStatusPage,
   GetPublicStatusPageResponse,
+  unsubscribeSubscriber,
   verifySubscriber,
 } from "./api";
 import { AdapterDayjs } from "@mui/x-date-pickers/AdapterDayjs";
@@ -42,19 +43,36 @@ const glassCardStyle = {
   borderRadius: 3,
 };
 
-const VerificationView: FunctionComponent = () => {
+function parseSubscriberActionRoute(pathname: string): {
+  action: "verify" | "unsubscribe";
+  domain: string;
+  token: string;
+} | null {
+  const match = pathname.match(
+    /^(?:\/([^/]+))?\/subscribe\/(verify|unsubscribe)\/([^/]+)\/?$/,
+  );
+  if (!match) return null;
+  const [, pathDomain, action, token] = match;
+  return {
+    action: action as "verify" | "unsubscribe",
+    domain: pathDomain ? decodeURIComponent(pathDomain) : currentDomain,
+    token: decodeURIComponent(token),
+  };
+}
+
+const VerificationView: FunctionComponent<{ domain: string; token: string }> = ({
+  domain,
+  token,
+}) => {
   const [status, setStatus] = useState<"loading" | "success" | "error">(
     "loading",
   );
 
   useEffect(() => {
-    const parts = window.location.pathname.split("/");
-    const token = parts[parts.length - 1];
-
-    verifySubscriber(currentDomain, token)
+    verifySubscriber(domain, token)
       .then(() => setStatus("success"))
       .catch(() => setStatus("error"));
-  }, []);
+  }, [domain, token]);
 
   return (
     <Container component={Stack} spacing={2} marginTop={8} alignItems="center">
@@ -137,6 +155,101 @@ const VerificationView: FunctionComponent = () => {
   );
 };
 
+const UnsubscribeView: FunctionComponent<{ domain: string; token: string }> = ({
+  domain,
+  token,
+}) => {
+  const [status, setStatus] = useState<"loading" | "success" | "error">(
+    "loading",
+  );
+
+  useEffect(() => {
+    unsubscribeSubscriber(domain, token)
+      .then(() => setStatus("success"))
+      .catch(() => setStatus("error"));
+  }, [domain, token]);
+
+  return (
+    <Container component={Stack} spacing={2} marginTop={8} alignItems="center">
+      <Card
+        sx={{
+          ...glassCardStyle,
+          padding: { xs: 3, sm: 6 },
+          textAlign: "center",
+          maxWidth: 500,
+          width: "100%",
+        }}
+      >
+        {status === "loading" && (
+          <Typography color="text.secondary">
+            Unsubscribing from status updates...
+          </Typography>
+        )}
+        {status === "success" && (
+          <Box sx={{ animation: "fadeIn 0.5s ease-out" }}>
+            <Typography
+              variant="h5"
+              color="#10b981"
+              gutterBottom
+              fontWeight="bold"
+            >
+              Unsubscribed
+            </Typography>
+            <Typography mb={4} color="text.secondary">
+              You have been removed from notifications for {domain}.
+            </Typography>
+            <Button
+              variant="contained"
+              onClick={() => (window.location.href = "/")}
+              sx={{
+                backgroundColor: "#10b981",
+                "&:hover": { backgroundColor: "#059669" },
+                borderRadius: 2,
+                textTransform: "none",
+                px: 4,
+              }}
+            >
+              Return to Status Page
+            </Button>
+          </Box>
+        )}
+        {status === "error" && (
+          <Box sx={{ animation: "fadeIn 0.5s ease-out" }}>
+            <Typography
+              variant="h5"
+              color="#f43f5e"
+              gutterBottom
+              fontWeight="bold"
+            >
+              Unsubscribe Failed
+            </Typography>
+            <Typography mb={4} color="text.secondary">
+              The unsubscribe link may be invalid or already used.
+            </Typography>
+            <Button
+              variant="outlined"
+              onClick={() => (window.location.href = "/")}
+              sx={{
+                borderColor: "rgba(255,255,255,0.2)",
+                color: "white",
+                "&:hover": {
+                  borderColor: "rgba(255,255,255,0.4)",
+                  backgroundColor: "rgba(255,255,255,0.05)",
+                },
+                borderRadius: 2,
+                textTransform: "none",
+                px: 4,
+              }}
+            >
+              Return to Status Page
+            </Button>
+          </Box>
+        )}
+      </Card>
+    </Container>
+  );
+};
+
 const App: FunctionComponent = () => {
   const [data, setData] = useState<GetPublicStatusPageResponse | null>(null);
   const [loading, setLoading] = useState(true);
@@ -147,11 +260,10 @@ const App: FunctionComponent = () => {
   const [isSubscribeOpen, setIsSubscribeOpen] = useState(false);
   const [selectedContainer, setSelectedContainer] = useState<string>("ALL");
 
-  const isVerificationRoute =
-    window.location.pathname.startsWith("/subscribe/verify/");
+  const subscriberRoute = parseSubscriberActionRoute(window.location.pathname);
 
   useEffect(() => {
-    if (isVerificationRoute) return;
+    if (subscriberRoute) return;
 
     const savedPassword =
       localStorage.getItem(`status_page_password_${currentDomain}`) || "";
@@ -194,7 +306,7 @@ const App: FunctionComponent = () => {
         }
         setLoading(false);
       });
-  }, [isVerificationRoute]);
+  }, [subscriberRoute]);
 
   const handleLogin = (e: React.FormEvent) => {
     e.preventDefault();
@@ -225,8 +337,22 @@ const App: FunctionComponent = () => {
       });
   };
 
-  if (isVerificationRoute) {
-    return <VerificationView />;
+  if (subscriberRoute?.action === "verify") {
+    return (
+      <VerificationView
+        domain={subscriberRoute.domain}
+        token={subscriberRoute.token}
+      />
+    );
+  }
+
+  if (subscriberRoute?.action === "unsubscribe") {
+    return (
+      <UnsubscribeView
+        domain={subscriberRoute.domain}
+        token={subscriberRoute.token}
+      />
+    );
   }
 
   if (loading) {

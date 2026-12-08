@@ -517,7 +517,7 @@ const AgentTriggersPanel: FunctionComponent<AgentTriggersPanelProps> = ({
   productFilter,
   onNavigateInvestigations,
 }) => {
-  const currentTeamId = useAuthenticationStore((s) => s.currentTeamId) || 1;
+  const currentTeamId = useAuthenticationStore((s) => s.currentTeamId) ?? 0;
   const { data, isPending } = useAgentTriggers();
   const { data: entData } = useEntitlements();
   const createTrigger = useCreateAgentTrigger();
@@ -797,7 +797,7 @@ const AgentTriggersPanel: FunctionComponent<AgentTriggersPanelProps> = ({
           {isDedicatedProductHost && (
             <Button
               component="a"
-              href="https://my.opsway.eu/agents?tab=triggers"
+              href="https://agents.opsway.eu/?tab=triggers"
               target="_blank"
               rel="noopener noreferrer"
               size="sm"
@@ -846,7 +846,7 @@ const AgentTriggersPanel: FunctionComponent<AgentTriggersPanelProps> = ({
             ) : (
               <Button
                 component="a"
-                href={isDedicatedProductHost ? "https://my.opsway.eu/agents" : "/agents"}
+                href={isDedicatedProductHost ? "https://agents.opsway.eu" : "/"}
                 size="sm"
                 variant="soft"
                 color="success"

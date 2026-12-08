@@ -25,10 +25,7 @@ export type LogSearchViewMode =
   | "dashboard"
   | "policies"
   | "mcp"
-  | "guide"
-  | "billing"
-  | "team"
-  | "settings";
+  | "guide";
 
 interface SidebarProps {
   variant?: "rail" | "drawer";
@@ -41,9 +38,6 @@ interface SidebarProps {
   onSelectPolicies: () => void;
   onSelectMcp: () => void;
   onSelectGuide: () => void;
-  onSelectBilling: () => void;
-  onSelectTeam: () => void;
-  onSelectSettings: () => void;
   onToggleLive: () => void;
   onNavigate?: () => void;
 }
@@ -158,9 +152,6 @@ export function Sidebar({
   onSelectPolicies,
   onSelectMcp,
   onSelectGuide,
-  onSelectBilling,
-  onSelectTeam,
-  onSelectSettings,
   onToggleLive,
   onNavigate,
 }: SidebarProps) {

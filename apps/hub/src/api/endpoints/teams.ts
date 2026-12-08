@@ -420,3 +420,33 @@ export async function putEscalationPolicy(
 ): Promise<void> {
   await client.put(`/v1/teams/${teamId}/escalation`, policy);
 }
+
+export interface IWorkspaceAuditLog {
+  id: number;
+  teamId: number;
+  userId?: number;
+  actorEmail?: string;
+  action: string;
+  resource: string;
+  resourceId?: string;
+  details?: string;
+  ipAddress?: string;
+  createdAt: string;
+}
+
+export interface IGetTeamAuditLogsResponse {
+  logs: IWorkspaceAuditLog[];
+  total: number;
+}
+
+export async function getTeamAuditLogs(
+  teamId: string | number,
+  offset = 0,
+  limit = 50,
+): Promise<IGetTeamAuditLogsResponse> {
+  const response = await client.get<IGetTeamAuditLogsResponse>(
+    `/v1/teams/${teamId}/audit-logs`,
+    { params: { offset, limit } },
+  );
+  return response.data;
+}

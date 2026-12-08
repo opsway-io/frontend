@@ -64,6 +64,8 @@ const Routes: FunctionComponent = () => {
         <Route path="team/*" element={<ExternalRedirect to={getHubTeamUrl()} />} />
         <Route path="settings/billing" element={<ExternalRedirect to={getHubBillingUrl("managed_agent")} />} />
         <Route path="settings/usage" element={<ExternalRedirect to={getHubBillingUrl("managed_agent")} />} />
+        <Route path="settings/integrations" element={<ExternalRedirect to={getHubSettingsUrl("integrations")} />} />
+        <Route path="settings/api-keys" element={<ExternalRedirect to={getHubSettingsUrl("api-keys")} />} />
         <Route path="settings/ai-agent" element={<Navigate to="/?tab=policies" replace />} />
         <Route path="settings/*" element={<ExternalRedirect to={getHubSettingsUrl("general")} />} />
         <Route path="account/*" element={<ExternalRedirect to={getHubAccountUrl()} />} />

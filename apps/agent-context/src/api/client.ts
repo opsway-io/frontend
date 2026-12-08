@@ -9,6 +9,41 @@ export function getHubApiUrl(): string {
 
 let productTokenGetter: (() => Promise<string | null>) | null = null;
 let productSessionRefresher: (() => Promise<void>) | null = null;
+let dataPlaneProxyBase: string | null = null;
+
+export function setDataPlaneProxyBase(base: string | null) {
+  dataPlaneProxyBase = base ? base.replace(/\/+$/, "") : null;
+}
+
+export async function resolvePantomathDataPlane(
+  teamId?: number | null,
+): Promise<string | null> {
+  if (!teamId) {
+    setDataPlaneProxyBase(null);
+    return null;
+  }
+  const hubBase = getHubApiUrl();
+  try {
+    const res = await fetch(
+      `${hubBase}/v1/teams/${teamId}/data-planes/pantomath`,
+      { credentials: "include" },
+    );
+    if (!res.ok) {
+      setDataPlaneProxyBase(null);
+      return null;
+    }
+    const data = (await res.json()) as { mode?: string };
+    if (data.mode === "byoc_tunnel") {
+      const proxyBase = `${hubBase}/v1/teams/${teamId}/data-planes/pantomath/proxy`;
+      setDataPlaneProxyBase(proxyBase);
+      return proxyBase;
+    }
+  } catch {
+    // Fall back to direct Managed SaaS on network errors.
+  }
+  setDataPlaneProxyBase(null);
+  return null;
+}
 
 export function setProductTokenProvider(
   getter: (() => Promise<string | null>) | null,
@@ -62,6 +97,12 @@ client.interceptors.request.use(async (config) => {
 
   if (isHubRoute(config.url)) {
     config.baseURL = hubBase;
+    config.withCredentials = true;
+    return config;
+  }
+
+  if (dataPlaneProxyBase) {
+    config.baseURL = dataPlaneProxyBase;
     config.withCredentials = true;
     return config;
   }

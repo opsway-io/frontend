@@ -25,7 +25,9 @@ import {
   Typography,
 } from "@mui/joy";
 import { FunctionComponent, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { Helmet } from "react-helmet";
+import { getHubApiUrl } from "../../../api/client";
 import {
   IoAddOutline,
   IoBookOutline,
@@ -85,7 +87,7 @@ export const AgentsPage: FunctionComponent = () => {
   const allIncidents = [...activeIncidents, ...resolvedIncidents];
 
   const [selectedIncidentId, setSelectedIncidentId] = useState<number | null>(null);
-  const effectiveIncidentId = selectedIncidentId ?? allIncidents[0]?.id ?? 1;
+  const effectiveIncidentId = selectedIncidentId ?? allIncidents[0]?.id ?? 0;
 
   return (
     <>
@@ -1516,14 +1518,66 @@ const PoliciesForm: FunctionComponent<{ config: AgentConfig }> = ({ config }) =>
 // ----------------------------------------------------------------------
 // Subview 3: Unified MCP Gateway
 // ----------------------------------------------------------------------
+interface DiscoveredMcpTool {
+  name: string;
+  description?: string;
+}
+
+function getToolScopeBadge(name: string): { label: string; color: "success" | "primary" | "warning" | "neutral" } {
+  if (name.startsWith("monitoring.")) return { label: "Monitoring", color: "success" };
+  if (name.startsWith("logs.")) return { label: "Log Search", color: "primary" };
+  if (name.startsWith("agents.")) return { label: "Autonomous Agents", color: "warning" };
+  if (name.startsWith("pantomath.")) return { label: "Agent Context", color: "neutral" };
+  return { label: "Hub Suite", color: "neutral" };
+}
+
 const MCPGatewayView: FunctionComponent = () => {
   const [copied, setCopied] = useState(false);
+  const hubApiBase = getHubApiUrl();
+  const mcpEndpointUrl = `${hubApiBase}/v1/mcp`;
+
+  const {
+    data: mcpProbe,
+    isLoading: mcpLoading,
+    isError: mcpError,
+    refetch: refetchMcp,
+  } = useQuery({
+    queryKey: ["unifiedMcpTools", mcpEndpointUrl],
+    queryFn: async () => {
+      const res = await fetch(mcpEndpointUrl, {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          jsonrpc: "2.0",
+          id: 1,
+          method: "tools/list",
+          params: {},
+        }),
+      });
+      if (!res.ok) {
+        throw new Error(`MCP gateway returned HTTP ${res.status}`);
+      }
+      const payload = (await res.json()) as {
+        result?: { tools?: DiscoveredMcpTool[]; protocolVersion?: string };
+        error?: { message?: string };
+      };
+      if (payload.error) {
+        throw new Error(payload.error.message || "MCP gateway returned an error");
+      }
+      return {
+        tools: payload.result?.tools ?? [],
+        protocolVersion: payload.result?.protocolVersion || "2024-11-05",
+      };
+    },
+    retry: false,
+  });
 
   const mcpConfigSnippet = JSON.stringify(
     {
       mcpServers: {
         opsway: {
-          url: "https://api.opsway.eu/v1/mcp",
+          url: mcpEndpointUrl,
           headers: {
             Authorization: "Bearer YOUR_OPSWAY_API_KEY",
           },
@@ -1539,6 +1593,8 @@ const MCPGatewayView: FunctionComponent = () => {
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
   };
+
+  const liveTools = mcpProbe?.tools ?? [];
 
   return (
     <Card variant="outlined" sx={{ bgcolor: "background.surface", p: 3 }}>
@@ -1568,68 +1624,79 @@ const MCPGatewayView: FunctionComponent = () => {
                 STREAMABLE HTTP / SSE MCP ENDPOINT
               </Typography>
               <Typography level="title-md" sx={{ fontFamily: "monospace", mt: 0.5 }}>
-                https://api.opsway.eu/v1/mcp
+                {mcpEndpointUrl}
               </Typography>
             </Box>
-            <Chip size="sm" variant="soft" color="success">
-              ONLINE (FastMCP Protocol 2024-11-05)
-            </Chip>
+            <Stack direction="row" spacing={1} alignItems="center">
+              {mcpLoading ? (
+                <Chip size="sm" variant="soft" color="neutral">
+                  CHECKING…
+                </Chip>
+              ) : mcpError ? (
+                <Chip size="sm" variant="soft" color="danger">
+                  UNREACHABLE
+                </Chip>
+              ) : (
+                <Chip size="sm" variant="soft" color="success">
+                  ONLINE (MCP {mcpProbe?.protocolVersion} · {liveTools.length} tools)
+                </Chip>
+              )}
+              <Button size="sm" variant="plain" color="neutral" onClick={() => refetchMcp()}>
+                Refresh
+              </Button>
+            </Stack>
           </Stack>
         </Card>
 
         {/* Tool Registry */}
         <Box>
           <Typography level="title-sm" sx={{ fontWeight: 600, mb: 1.5 }}>
-            Exposed MCP Tools Registry
+            Exposed MCP Tools Registry (Live Discovery)
           </Typography>
-          <Box sx={{ overflowX: "auto", width: "100%" }}>
-          <Table size="sm" sx={{ minWidth: 580, bgcolor: "transparent" }}>
-            <thead>
-              <tr>
-                <th style={{ width: 220 }}>Tool Name</th>
-                <th style={{ width: 140 }}>Service Scope</th>
-                <th>Description</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr>
-                <td><code>monitoring.get_incident_details</code></td>
-                <td><Chip size="sm" variant="soft" color="success">Monitoring</Chip></td>
-                <td>Fetch full details of an Opsway monitoring incident, including monitor configuration and failure assertions.</td>
-              </tr>
-              <tr>
-                <td><code>monitoring.get_monitor_check_timings</code></td>
-                <td><Chip size="sm" variant="soft" color="success">Monitoring</Chip></td>
-                <td>Retrieve recent ClickHouse multi-region probe timings (DNS, TCP, TLS, Server Processing, Total latency).</td>
-              </tr>
-              <tr>
-                <td><code>monitoring.list_active_incidents</code></td>
-                <td><Chip size="sm" variant="soft" color="success">Monitoring</Chip></td>
-                <td>List all currently unresolved monitoring incidents for the authenticated team.</td>
-              </tr>
-              <tr>
-                <td><code>logs.get_error_summary</code></td>
-                <td><Chip size="sm" variant="soft" color="primary">Log Search</Chip></td>
-                <td>Fast triage digest of top error clusters, stack traces, and error spike ratios across services.</td>
-              </tr>
-              <tr>
-                <td><code>logs.semantic_search</code></td>
-                <td><Chip size="sm" variant="soft" color="primary">Log Search</Chip></td>
-                <td>Natural language vector similarity search over application error logs and traces.</td>
-              </tr>
-              <tr>
-                <td><code>logs.get_log_context</code></td>
-                <td><Chip size="sm" variant="soft" color="primary">Log Search</Chip></td>
-                <td>Retrieve surrounding log lines before and after a specific timestamp or trace ID.</td>
-              </tr>
-              <tr>
-                <td><code>pantomath.ask_codebase</code></td>
-                <td><Chip size="sm" variant="soft" color="neutral">Code GraphRAG</Chip></td>
-                <td>Query Agent Context (Code & Infrastructure GraphRAG) to locate source files, recent commits, or Kubernetes manifests.</td>
-              </tr>
-            </tbody>
-          </Table>
-          </Box>
+          {mcpLoading ? (
+            <Stack direction="row" spacing={1.5} alignItems="center" sx={{ py: 2 }}>
+              <CircularProgress size="sm" />
+              <Typography level="body-sm" textColor="text.secondary">
+                Querying federated MCP tools from {mcpEndpointUrl}…
+              </Typography>
+            </Stack>
+          ) : mcpError ? (
+            <Typography level="body-sm" color="danger" sx={{ py: 1 }}>
+              Unable to query live tool registry from {mcpEndpointUrl}. Ensure you have an active session or API key and click Refresh.
+            </Typography>
+          ) : liveTools.length === 0 ? (
+            <Typography level="body-sm" textColor="text.tertiary" sx={{ py: 1 }}>
+              No MCP tools are currently enabled for this workspace. Enable products in Opsway Hub to federate their tools here.
+            </Typography>
+          ) : (
+            <Box sx={{ overflowX: "auto", width: "100%" }}>
+              <Table size="sm" sx={{ minWidth: 580, bgcolor: "transparent" }}>
+                <thead>
+                  <tr>
+                    <th style={{ width: 260 }}>Tool Name</th>
+                    <th style={{ width: 150 }}>Service Scope</th>
+                    <th>Description</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {liveTools.map((tool) => {
+                    const scope = getToolScopeBadge(tool.name);
+                    return (
+                      <tr key={tool.name}>
+                        <td><code>{tool.name}</code></td>
+                        <td>
+                          <Chip size="sm" variant="soft" color={scope.color}>
+                            {scope.label}
+                          </Chip>
+                        </td>
+                        <td>{tool.description || "—"}</td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </Table>
+            </Box>
+          )}
         </Box>
 
         <Divider />

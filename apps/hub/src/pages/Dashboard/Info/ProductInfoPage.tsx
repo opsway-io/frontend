@@ -411,8 +411,8 @@ curl -X POST "https://logs.opsway.eu/v1/logs" \\
     id: "agents",
     name: "Autonomous SRE Agents & FastMCP Gateway",
     tagline: "Multi-step ReAct incident investigations, federated MCP tool execution & 1-click verified remediation",
-    subdomain: "my.opsway.eu/agents",
-    subdomainUrl: "https://my.opsway.eu/agents",
+    subdomain: "agents.opsway.eu",
+    subdomainUrl: "https://agents.opsway.eu",
     accentColor: "#A871B7",
     softBg: "rgba(168, 113, 183, 0.15)",
     icon: <IoSparklesOutline size={26} />,
@@ -468,7 +468,8 @@ curl -X POST "https://logs.opsway.eu/v1/logs" \\
         recommendedAction:
           "Open Autonomous Agents, select the target incident, and run an interactive ReAct investigation.",
         actionLabel: "Run Investigation",
-        actionUrl: "/agents?tab=investigations",
+        actionUrl: "https://agents.opsway.eu/?tab=investigations",
+        external: true,
       },
       {
         situation: "You want the agent to draft fixes (like K8s rollout restarts) but require an engineer to click 'Approve & Execute'",
@@ -477,7 +478,8 @@ curl -X POST "https://logs.opsway.eu/v1/logs" \\
         recommendedAction:
           "Open Agent Policies & Autonomy and select 'Supervised (Human Approval Required)'.",
         actionLabel: "Configure Autonomy Policy",
-        actionUrl: "/agents?tab=policies",
+        actionUrl: "https://agents.opsway.eu/?tab=policies",
+        external: true,
       },
       {
         situation: "You already have an internal OpenAI/Anthropic enterprise key or a custom LangGraph SRE bot",
@@ -486,7 +488,8 @@ curl -X POST "https://logs.opsway.eu/v1/logs" \\
         recommendedAction:
           "Configure your webhook URL/secret or LLM provider key in Agent Policies.",
         actionLabel: "Set Execution Mode",
-        actionUrl: "/agents?tab=policies",
+        actionUrl: "https://agents.opsway.eu/?tab=policies",
+        external: true,
       },
       {
         situation: "You are debugging a bug in Cursor or Claude Desktop and want your IDE assistant to inspect live Opsway logs and incidents",
@@ -495,7 +498,8 @@ curl -X POST "https://logs.opsway.eu/v1/logs" \\
         recommendedAction:
           "Copy the `claude_desktop_config.json` snippet from the MCP Gateway tab and generate an API key.",
         actionLabel: "Open MCP Gateway",
-        actionUrl: "/agents?tab=gateway",
+        actionUrl: "https://agents.opsway.eu/?tab=gateway",
+        external: true,
       },
     ],
     loggedInHowToSteps: [
@@ -507,7 +511,8 @@ curl -X POST "https://logs.opsway.eu/v1/logs" \\
         proTip:
           "Start with 'Supervised (Human Approval Required)' so your team can review the agent's root-cause confidence and proposed command before execution.",
         ctaLabel: "Configure Policies",
-        ctaUrl: "/agents?tab=policies",
+        ctaUrl: "https://agents.opsway.eu/?tab=policies",
+        external: true,
       },
       {
         step: "Step 2",
@@ -517,7 +522,8 @@ curl -X POST "https://logs.opsway.eu/v1/logs" \\
         proTip:
           "A 30-minute cooldown prevents duplicate agent runs during prolonged upstream outages.",
         ctaLabel: "Set Trigger Rules",
-        ctaUrl: "/agents?tab=policies",
+        ctaUrl: "https://agents.opsway.eu/?tab=policies",
+        external: true,
       },
       {
         step: "Step 3",
@@ -527,7 +533,8 @@ curl -X POST "https://logs.opsway.eu/v1/logs" \\
         proTip:
           "You can also view and trigger investigations directly inside any incident's detail page under Monitoring → Incidents.",
         ctaLabel: "View Investigations",
-        ctaUrl: "/agents?tab=investigations",
+        ctaUrl: "https://agents.opsway.eu/?tab=investigations",
+        external: true,
       },
       {
         step: "Step 4",

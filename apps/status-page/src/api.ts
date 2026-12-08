@@ -110,3 +110,17 @@ export const verifySubscriber = async (
     throw new Error(`Failed to verify subscription for ${domain}`);
   }
 };
+
+export const unsubscribeSubscriber = async (
+  domain: string,
+  token: string,
+): Promise<void> => {
+  const response = await fetch(
+    `/v1/public/status-pages/${encodeURIComponent(domain)}/subscribe/${encodeURIComponent(token)}`,
+    { method: "DELETE" },
+  );
+
+  if (!response.ok) {
+    throw new Error(`Failed to unsubscribe from ${domain}`);
+  }
+};

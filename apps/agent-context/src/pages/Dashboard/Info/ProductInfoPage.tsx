@@ -728,7 +728,7 @@ curl -s -X POST "https://api.opsway.eu/v1/mcp" \\
       {
         title: "Tree-sitter AST Parsing",
         description:
-          "Parses Python, Go, and TypeScript/JavaScript repositories into structural code chunks and symbol call/import graphs.",
+          "Parses Python and Go repositories into structural code chunks and symbol call/import graphs.",
       },
       {
         title: "Kubernetes & Kustomize Topology Discovery",

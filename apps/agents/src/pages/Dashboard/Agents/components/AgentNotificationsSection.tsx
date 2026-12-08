@@ -11,7 +11,7 @@ import { FunctionComponent } from "react";
 import { IoNotificationsOutline, IoSendOutline } from "react-icons/io5";
 import { Link } from "react-router-dom";
 import { enqueueSnackbar } from "notistack";
-const CHANNEL_OPTIONS = ["email", "slack", "discord", "teams", "webhook"] as const;
+const CHANNEL_OPTIONS = ["email", "slack", "discord", "microsoft_teams", "webhook"] as const;
 import { useTestAgentNotification } from "../../../../hooks/suite.query";
 
 const CHANNEL_LABELS: Record<string, string> = {

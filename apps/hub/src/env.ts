@@ -42,8 +42,4 @@ for (const key in ENV) {
   }
 }
 
-// For debugging purposes
-(window as any).environment = ENV;
-console.table(ENV);
-
 export default ENV;

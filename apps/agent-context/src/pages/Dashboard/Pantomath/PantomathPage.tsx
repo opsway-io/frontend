@@ -173,7 +173,7 @@ const PantomathPage: FunctionComponent = () => {
   const [queryText, setQueryText] = useState("");
   const [selectedProduct, setSelectedProduct] = useState<string>("__all__");
   const [synthesize, setSynthesize] = useState<boolean>(true);
-  const [agenticLoop, setAgenticLoop] = useState<boolean>(true);
+  const [agenticLoop, setAgenticLoop] = useState<boolean>(false);
   const [topK, setTopK] = useState<number>(5);
   const [maxHops, setMaxHops] = useState<number>(2);
   const [history, setHistory] = useState<QueryHistoryEntry[]>([]);

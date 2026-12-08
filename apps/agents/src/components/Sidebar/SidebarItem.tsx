@@ -1,7 +1,7 @@
 import { ListItemButton, ListItemDecorator, Tooltip } from "@mui/joy";
 import { SxProps } from "@mui/joy/styles/types";
 import { FunctionComponent, ReactNode } from "react";
-import { NavLink } from "react-router-dom";
+import { Link, NavLink } from "react-router-dom";
 import { useSidebarCollapsed } from "./sidebarContext";
 
 interface SidebarItemProps {
@@ -12,6 +12,11 @@ interface SidebarItemProps {
   /** Route to navigate to. Items without a route act as buttons. */
   to?: string;
   end?: boolean;
+  /**
+   * Explicit active state override. When provided, renders a `Link` with
+   * controlled `.active` styling instead of `NavLink`'s pathname-only matching.
+   */
+  active?: boolean;
   onClick?: () => void;
 }
 
@@ -21,6 +26,7 @@ const SidebarItem: FunctionComponent<SidebarItemProps> = ({
   iconColor,
   to,
   end,
+  active,
   onClick,
 }) => {
   const collapsed = useSidebarCollapsed();
@@ -79,6 +85,16 @@ const SidebarItem: FunctionComponent<SidebarItemProps> = ({
             href={to}
             target={to.includes("opsway.eu") ? undefined : "_blank"}
             rel={to.includes("opsway.eu") ? undefined : "noopener noreferrer"}
+          >
+            {content}
+          </ListItemButton>
+        ) : active !== undefined ? (
+          <ListItemButton
+            sx={sx}
+            component={Link}
+            to={to}
+            className={active ? "active" : undefined}
+            aria-current={active ? "page" : undefined}
           >
             {content}
           </ListItemButton>

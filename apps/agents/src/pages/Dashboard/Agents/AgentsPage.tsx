@@ -44,7 +44,7 @@ import {
   IoTrashOutline,
 } from "react-icons/io5";
 import { PiFireSimpleBold } from "react-icons/pi";
-import { Link, useSearchParams } from "react-router-dom";
+import { Link, useLocation, useSearchParams } from "react-router-dom";
 import { enqueueSnackbar } from "notistack";
 import AgentInsightsBanner from "../../../components/AgentInsightsBanner/AgentInsightsBanner";
 import { AgentNotificationsSection } from "./components/AgentNotificationsSection";
@@ -68,11 +68,14 @@ import {
   useUpdateAgentConfig,
 } from "../../../hooks/suite.query";
 import PreformattedBlock from "../../../components/PreformattedBlock/PreformattedBlock";
+import { resolveAgentTab } from "../../../routes/agentTabs";
 import { ProductInfoContent } from "../Info/ProductInfoPage";
 
 export const AgentsPage: FunctionComponent = () => {
-  const [searchParams, setSearchParams] = useSearchParams();
-  const currentTab = searchParams.get("tab") || "investigations";
+  const location = useLocation();
+  const [, setSearchParams] = useSearchParams();
+  const currentTab =
+    resolveAgentTab(location.pathname, location.search) ?? "investigations";
 
   const { data: incidentsData } = useIncidents(false, 0, 10);
   const { data: resolvedData } = useIncidents(true, 0, 10);

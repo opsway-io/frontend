@@ -63,27 +63,28 @@ export async function refreshProductSession(): Promise<void> {
   }
 }
 
+/**
+ * Returns true when the requested API path is served by the Opsway Hub API
+ * (https://api.opsway.eu) rather than the standalone Agent Context (Pantomath)
+ * product API (https://agent-context.opsway.eu).
+ *
+ * Only native Pantomath endpoints (/v1/usage, /v1/products/*, /mcp/*) are
+ * served directly by the standalone Pantomath API (or via Hub's BYOC tunnel
+ * proxy when BYOC mode is active). All /v1/teams/:teamId/* control-plane and
+ * Hub-proxied Agent Context routes are served by HUB_API_URL.
+ */
 export function isHubRoute(url?: string): boolean {
   if (!url) return false;
   const cleanPath = url.split("?")[0];
+
   if (
-    cleanPath.startsWith("/v1/auth") ||
-    cleanPath.startsWith("/v1/users") ||
-    cleanPath.startsWith("/v1/platform")
+    /^\/v1\/(usage|products)(\/|$)/.test(cleanPath) ||
+    /^\/mcp(\/|$)/.test(cleanPath)
   ) {
-    return true;
+    return false;
   }
-  if (/^\/v1\/teams\/[^/]+\/?$/.test(cleanPath)) {
-    return true;
-  }
-  if (
-    /^\/v1\/teams\/[^/]+\/(usage|users|service-catalog|billing|invitations|apikeys|integrations|notifications)(\/|$)/.test(
-      cleanPath,
-    )
-  ) {
-    return true;
-  }
-  return false;
+
+  return true;
 }
 
 const client = create({

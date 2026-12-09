@@ -20,10 +20,11 @@ import {
   ShellStatItem,
 } from "@opsway/shell";
 import { enqueueSnackbar } from "notistack";
-import { FunctionComponent, useMemo } from "react";
+import { FunctionComponent, useMemo, useState } from "react";
 import { BsCheckLg } from "react-icons/bs";
 import { IoOpenOutline, IoShieldCheckmarkOutline } from "react-icons/io5";
 import type { TeamUsageResponse } from "../../../../api/endpoints/suite";
+import ConfirmDialog from "../../../../components/ConfirmDialog/ConfirmDialog";
 import Placeholder from "../../../../components/Placeholder/Placeholder";
 import { usePlatformProducts } from "../../../../hooks/platform.query";
 import {
@@ -182,6 +183,10 @@ const BillingTab: FunctionComponent = () => {
   const upsertAddon = useUpsertProductAddon();
   const resumeSub = useResumeSubscription();
   const updateEntitlement = useUpdateEntitlement();
+  const [pendingDowngrade, setPendingDowngrade] = useState<{
+    product: BillingBillableSlug;
+    label: string;
+  } | null>(null);
 
   const returnUrl =
     typeof window !== "undefined"
@@ -258,7 +263,7 @@ const BillingTab: FunctionComponent = () => {
     });
   };
 
-  const handleSelectPlan = (
+  const executeSelectPlan = (
     product: BillingBillableSlug,
     tier: BillingEntitlementTier,
   ) => {
@@ -266,6 +271,7 @@ const BillingTab: FunctionComponent = () => {
       { product, tier, returnUrl },
       {
         onSuccess: (res) => {
+          setPendingDowngrade(null);
           if (res?.checkoutUrl) {
             window.location.assign(res.checkoutUrl);
             return;
@@ -290,6 +296,21 @@ const BillingTab: FunctionComponent = () => {
     );
   };
 
+  const handleSelectPlan = (
+    product: BillingBillableSlug,
+    tier: BillingEntitlementTier,
+  ) => {
+    if (tier === "FREE") {
+      const label =
+        product === "platform"
+          ? enterprisePlatform.name
+          : PRODUCT_META[product].title;
+      setPendingDowngrade({ product, label });
+      return;
+    }
+    executeSelectPlan(product, tier);
+  };
+
   const handleToggleProduct = (product: BillingProductSlug, enabled: boolean) => {
     const ent = getEnt(product);
     updateEntitlement.mutate(
@@ -309,6 +330,42 @@ const BillingTab: FunctionComponent = () => {
       },
     );
   };
+
+  const downgradeConfirmDialog = (
+    <ConfirmDialog
+      open={Boolean(pendingDowngrade)}
+      title={
+        pendingDowngrade?.product === "platform"
+          ? `Remove ${pendingDowngrade.label} add-on?`
+          : `Downgrade ${pendingDowngrade?.label ?? "product"} to Free?`
+      }
+      confirmLabel={
+        pendingDowngrade?.product === "platform"
+          ? "Remove Add-on"
+          : "Downgrade to Free"
+      }
+      loading={upsertAddon.isPending}
+      onClose={() => setPendingDowngrade(null)}
+      onConfirm={() => {
+        if (!pendingDowngrade) return;
+        executeSelectPlan(pendingDowngrade.product, "FREE");
+      }}
+    >
+      {pendingDowngrade?.product === "platform" ? (
+        <>
+          Removing <strong>{pendingDowngrade.label}</strong> will revoke
+          workspace-level Enterprise features including BYOC Data Plane
+          routing, SSO/SAML, and extended compliance retention.
+        </>
+      ) : (
+        <>
+          Downgrading <strong>{pendingDowngrade?.label}</strong> to the Free
+          tier will lower monthly quotas and retention limits to Free tier
+          ceilings.
+        </>
+      )}
+    </ConfirmDialog>
+  );
 
   // Product-scoped billing view on standalone product subdomains
   if (scopedProduct) {
@@ -338,6 +395,7 @@ const BillingTab: FunctionComponent = () => {
           onResumeSubscription={handleResumeSubscription}
         />
         <UsageTab embedded />
+        {downgradeConfirmDialog}
       </Stack>
     );
   }
@@ -567,6 +625,8 @@ const BillingTab: FunctionComponent = () => {
       <Box sx={{ pt: 1 }}>
         <UsageTab embedded />
       </Box>
+
+      {downgradeConfirmDialog}
     </Stack>
   );
 };

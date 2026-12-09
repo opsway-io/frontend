@@ -11,7 +11,14 @@ import React, {
 } from "react";
 import type { OpswayTeamOption } from "./OpswayTopBar";
 import type { BillingProductSlug } from "./ProductUsagePanel";
-import { getHubLoginUrl, HUB_BASE_URL } from "./hubLinks";
+import {
+  getHubLoginUrl,
+  HUB_BASE_URL,
+  resolveProductDataPlane,
+  type ProductDataPlaneRoute,
+} from "./hubLinks";
+
+export type ProductDataPlaneResolution = ProductDataPlaneRoute;
 
 export interface OpswayUserProfile {
   id: number;
@@ -39,6 +46,7 @@ export interface OpswaySessionState {
   entitlements: Record<string, OpswayProductEntitlement>;
   platformVisible: string[];
   productToken: string | null;
+  dataPlane: ProductDataPlaneResolution | null;
   hubApiUrl: string;
   hubAppUrl: string;
   switchTeam: (teamId: number) => Promise<void>;
@@ -65,13 +73,17 @@ export interface OpswaySessionProviderProps {
   hubAppUrl?: string;
   product?: BillingProductSlug;
   requireAuth?: boolean;
+  /** Optional synchronous callback invoked whenever the resolved product data plane changes. */
+  onDataPlaneChange?: (dp: ProductDataPlaneResolution | null) => void;
   children: React.ReactNode;
 }
 
 export const OpswaySessionProvider: React.FC<OpswaySessionProviderProps> = ({
   hubApiUrl = "https://api.opsway.eu",
   hubAppUrl = HUB_BASE_URL,
+  product,
   requireAuth = false,
+  onDataPlaneChange,
   children,
 }) => {
   const apiBase = hubApiUrl.replace(/\/+$/, "");
@@ -87,131 +99,236 @@ export const OpswaySessionProvider: React.FC<OpswaySessionProviderProps> = ({
   >({});
   const [platformVisible, setPlatformVisible] = useState<string[]>([]);
   const [productToken, setProductToken] = useState<string | null>(null);
+  const [dataPlane, setDataPlane] =
+    useState<ProductDataPlaneResolution | null>(null);
+
   const tokenExpiresAtRef = useRef<number>(0);
+  const productTokenRef = useRef<string | null>(null);
+  const activeTeamIdRef = useRef<number | null>(null);
+  const syncingCookieRef = useRef<boolean>(false);
+  const onDataPlaneChangeRef = useRef(onDataPlaneChange);
+
+  useEffect(() => {
+    onDataPlaneChangeRef.current = onDataPlaneChange;
+  }, [onDataPlaneChange]);
+
+  const mintPromiseRef = useRef<{
+    teamId: number | null;
+    promise: Promise<string | null>;
+  } | null>(null);
+
+  const updateDataPlane = useCallback(
+    (next: ProductDataPlaneResolution | null) => {
+      setDataPlane(next);
+      onDataPlaneChangeRef.current?.(next);
+    },
+    [],
+  );
+
+  const invalidateTokenCache = useCallback(() => {
+    productTokenRef.current = null;
+    setProductToken(null);
+    tokenExpiresAtRef.current = 0;
+    mintPromiseRef.current = null;
+  }, []);
 
   const mintProductToken = useCallback(
-    async (requestedTeamId?: number | null): Promise<string | null> => {
-      try {
-        const res = await fetch(`${apiBase}/v1/auth/product-session`, {
-          method: "POST",
-          credentials: "include",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(
-            requestedTeamId ? { teamId: requestedTeamId } : {},
-          ),
-        });
-        if (!res.ok) return null;
-        const data = (await res.json()) as {
-          token?: string;
-          expiresIn?: number;
-          teamId?: number;
-          role?: string;
-          plan?: string;
-          isPlatformOwner?: boolean;
-          entitlements?: Record<string, OpswayProductEntitlement>;
-          platformVisible?: string[];
-        };
-        if (!data.token) return null;
-        setProductToken(data.token);
-        tokenExpiresAtRef.current =
-          Date.now() + Math.max(60, (data.expiresIn ?? 900) - 60) * 1000;
-        if (data.teamId) setActiveTeamId(data.teamId);
-        if (data.role) setRole(data.role);
-        if (data.plan) setPlan(data.plan);
-        setIsPlatformOwner(Boolean(data.isPlatformOwner));
-        if (data.entitlements) setEntitlements(data.entitlements);
-        if (Array.isArray(data.platformVisible)) {
-          setPlatformVisible(data.platformVisible);
+    async (
+      requestedTeamId?: number | null,
+      options?: { deferActiveTeam?: boolean },
+    ): Promise<string | null> => {
+      const effectiveTeamId = requestedTeamId ?? activeTeamIdRef.current ?? null;
+      const deferActiveTeam = options?.deferActiveTeam ?? false;
+
+      if (
+        mintPromiseRef.current &&
+        mintPromiseRef.current.teamId === effectiveTeamId
+      ) {
+        return mintPromiseRef.current.promise;
+      }
+
+      const promise = (async (): Promise<string | null> => {
+        try {
+          const doMint = () =>
+            fetch(`${apiBase}/v1/auth/product-session`, {
+              method: "POST",
+              credentials: "include",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify(
+                effectiveTeamId ? { teamId: effectiveTeamId } : {},
+              ),
+            });
+
+          let res = await doMint();
+          if (res.status === 401) {
+            const refRes = await fetch(`${apiBase}/v1/auth/refresh`, {
+              method: "POST",
+              credentials: "include",
+            });
+            if (refRes.ok) {
+              res = await doMint();
+            }
+          }
+          if (!res.ok) return null;
+          const data = (await res.json()) as {
+            token?: string;
+            expiresIn?: number;
+            teamId?: number;
+            role?: string;
+            plan?: string;
+            isPlatformOwner?: boolean;
+            entitlements?: Record<string, OpswayProductEntitlement>;
+            platformVisible?: string[];
+          };
+          if (!data.token) return null;
+          productTokenRef.current = data.token;
+          setProductToken(data.token);
+          tokenExpiresAtRef.current =
+            Date.now() + Math.max(60, (data.expiresIn ?? 900) - 60) * 1000;
+          if (!deferActiveTeam && data.teamId) {
+            activeTeamIdRef.current = data.teamId;
+            setActiveTeamId(data.teamId);
+          }
+          if (data.role) setRole(data.role);
+          if (data.plan) setPlan(data.plan);
+          setIsPlatformOwner(Boolean(data.isPlatformOwner));
+          if (data.entitlements) setEntitlements(data.entitlements);
+          if (Array.isArray(data.platformVisible)) {
+            setPlatformVisible(data.platformVisible);
+          }
+          return data.token;
+        } catch {
+          return null;
         }
-        return data.token;
-      } catch {
-        return null;
+      })();
+
+      const entry = { teamId: effectiveTeamId, promise };
+      mintPromiseRef.current = entry;
+
+      try {
+        return await promise;
+      } finally {
+        if (mintPromiseRef.current === entry) {
+          mintPromiseRef.current = null;
+        }
       }
     },
     [apiBase],
   );
 
-  const loadSession = useCallback(async () => {
-    setLoading(true);
-    try {
-      let meRes = await fetch(`${apiBase}/v1/auth/me`, {
-        credentials: "include",
-      });
-      if (meRes.status === 401) {
-        const refRes = await fetch(`${apiBase}/v1/auth/refresh`, {
-          method: "POST",
+  const hydrateSession = useCallback(
+    async (isInitial: boolean) => {
+      try {
+        let meRes = await fetch(`${apiBase}/v1/auth/me`, {
           credentials: "include",
         });
-        if (refRes.ok) {
-          meRes = await fetch(`${apiBase}/v1/auth/me`, {
+        if (meRes.status === 401) {
+          const refRes = await fetch(`${apiBase}/v1/auth/refresh`, {
+            method: "POST",
             credentials: "include",
           });
+          if (refRes.ok) {
+            meRes = await fetch(`${apiBase}/v1/auth/me`, {
+              credentials: "include",
+            });
+          }
+        }
+        if (!meRes.ok) {
+          setUser(null);
+          setTeams([]);
+          activeTeamIdRef.current = null;
+          setActiveTeamId(null);
+          invalidateTokenCache();
+          updateDataPlane(null);
+          return;
+        }
+
+        const payload = (await meRes.json()) as {
+          user?: OpswayUserProfile & {
+            teams?: Array<{
+              id: number;
+              name: string;
+              displayName?: string | null;
+            }>;
+          };
+        };
+        const u = payload.user;
+        if (!u) {
+          setUser(null);
+          updateDataPlane(null);
+          return;
+        }
+
+        setUser({
+          id: u.id,
+          name: u.name,
+          displayName: u.displayName,
+          email: u.email,
+          avatarUrl: u.avatarUrl,
+        });
+
+        const mappedTeams: OpswayTeamOption[] = (u.teams ?? []).map((t) => ({
+          id: t.id,
+          name: t.name,
+          displayName: t.displayName,
+        }));
+        setTeams(mappedTeams);
+
+        const cookieTeamRaw = readCookie("opsway_team_id");
+        const cookieTeamId = cookieTeamRaw ? Number(cookieTeamRaw) : null;
+        const validCookieTeam: number | null =
+          cookieTeamId && mappedTeams.some((t) => Number(t.id) === cookieTeamId)
+            ? cookieTeamId
+            : mappedTeams[0]
+              ? Number(mappedTeams[0].id)
+              : null;
+
+        if (validCookieTeam) {
+          const [, resolvedDp] = await Promise.all([
+            mintProductToken(validCookieTeam, { deferActiveTeam: true }),
+            product
+              ? resolveProductDataPlane(validCookieTeam, product, apiBase)
+              : Promise.resolve(null),
+          ]);
+          updateDataPlane(resolvedDp);
+          activeTeamIdRef.current = validCookieTeam;
+          setActiveTeamId(validCookieTeam);
+        } else {
+          updateDataPlane(null);
+          activeTeamIdRef.current = null;
+          setActiveTeamId(null);
+        }
+      } catch {
+        if (isInitial) {
+          setUser(null);
+          updateDataPlane(null);
+        }
+      } finally {
+        if (isInitial) {
+          setLoading(false);
         }
       }
-      if (!meRes.ok) {
-        setUser(null);
-        setTeams([]);
-        setActiveTeamId(null);
-        setProductToken(null);
-        tokenExpiresAtRef.current = 0;
-        setLoading(false);
-        return;
-      }
+    },
+    [apiBase, product, mintProductToken, invalidateTokenCache, updateDataPlane],
+  );
 
-      const payload = (await meRes.json()) as {
-        user?: OpswayUserProfile & {
-          teams?: Array<{
-            id: number;
-            name: string;
-            displayName?: string | null;
-          }>;
-        };
-      };
-      const u = payload.user;
-      if (!u) {
-        setUser(null);
-        setLoading(false);
-        return;
-      }
-
-      setUser({
-        id: u.id,
-        name: u.name,
-        displayName: u.displayName,
-        email: u.email,
-        avatarUrl: u.avatarUrl,
-      });
-
-      const mappedTeams: OpswayTeamOption[] = (u.teams ?? []).map((t) => ({
-        id: t.id,
-        name: t.name,
-        displayName: t.displayName,
-      }));
-      setTeams(mappedTeams);
-
-      const cookieTeamRaw = readCookie("opsway_team_id");
-      const cookieTeamId = cookieTeamRaw ? Number(cookieTeamRaw) : null;
-      const validCookieTeam: number | null =
-        cookieTeamId && mappedTeams.some((t) => Number(t.id) === cookieTeamId)
-          ? cookieTeamId
-          : mappedTeams[0]
-            ? Number(mappedTeams[0].id)
-            : null;
-
-      setActiveTeamId(validCookieTeam);
-      if (validCookieTeam) {
-        await mintProductToken(validCookieTeam);
-      }
-    } catch {
-      setUser(null);
-    } finally {
-      setLoading(false);
-    }
-  }, [apiBase, mintProductToken]);
+  const refreshSession = useCallback(async () => {
+    invalidateTokenCache();
+    await hydrateSession(false);
+  }, [invalidateTokenCache, hydrateSession]);
 
   useEffect(() => {
-    void loadSession();
-  }, [loadSession]);
+    let active = true;
+    void Promise.resolve().then(() => {
+      if (active) {
+        return hydrateSession(true);
+      }
+      return undefined;
+    });
+    return () => {
+      active = false;
+    };
+  }, [hydrateSession]);
 
   useEffect(() => {
     if (!loading && requireAuth && !user && typeof window !== "undefined") {
@@ -219,8 +336,86 @@ export const OpswaySessionProvider: React.FC<OpswaySessionProviderProps> = ({
     }
   }, [loading, requireAuth, user, hubAppUrl]);
 
+  // Keep active team & product JWT in sync when opsway_team_id cookie changes in another tab/subdomain.
+  useEffect(() => {
+    if (
+      loading ||
+      !user ||
+      typeof window === "undefined" ||
+      typeof document === "undefined"
+    ) {
+      return;
+    }
+
+    const syncTeamFromCookie = () => {
+      if (syncingCookieRef.current) {
+        return;
+      }
+      const cookieTeamRaw = readCookie("opsway_team_id");
+      const cookieTeamId = cookieTeamRaw ? Number(cookieTeamRaw) : null;
+      if (
+        !cookieTeamId ||
+        Number.isNaN(cookieTeamId) ||
+        cookieTeamId === activeTeamIdRef.current
+      ) {
+        return;
+      }
+
+      syncingCookieRef.current = true;
+      const run = async () => {
+        const knownTeam = teams.some((t) => Number(t.id) === cookieTeamId);
+        if (!knownTeam) {
+          await hydrateSession(false);
+          return;
+        }
+        invalidateTokenCache();
+        const [, resolvedDp] = await Promise.all([
+          mintProductToken(cookieTeamId, { deferActiveTeam: true }),
+          product
+            ? resolveProductDataPlane(cookieTeamId, product, apiBase)
+            : Promise.resolve(null),
+        ]);
+        updateDataPlane(resolvedDp);
+        activeTeamIdRef.current = cookieTeamId;
+        setActiveTeamId(cookieTeamId);
+      };
+      void run().finally(() => {
+        syncingCookieRef.current = false;
+      });
+    };
+
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === "visible") {
+        void syncTeamFromCookie();
+      }
+    };
+    const handleFocus = () => {
+      void syncTeamFromCookie();
+    };
+
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+    window.addEventListener("focus", handleFocus);
+    return () => {
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
+      window.removeEventListener("focus", handleFocus);
+    };
+  }, [
+    loading,
+    user,
+    teams,
+    apiBase,
+    product,
+    hydrateSession,
+    invalidateTokenCache,
+    mintProductToken,
+    updateDataPlane,
+  ]);
+
   const switchTeam = useCallback(
     async (teamId: number) => {
+      // Immediately invalidate cached token so concurrent callers never reuse the previous team's JWT.
+      invalidateTokenCache();
+
       const res = await fetch(`${apiBase}/v1/auth/active-team`, {
         method: "POST",
         credentials: "include",
@@ -228,19 +423,32 @@ export const OpswaySessionProvider: React.FC<OpswaySessionProviderProps> = ({
         body: JSON.stringify({ teamId }),
       });
       if (res.ok) {
+        const [, resolvedDp] = await Promise.all([
+          mintProductToken(teamId, { deferActiveTeam: true }),
+          product
+            ? resolveProductDataPlane(teamId, product, apiBase)
+            : Promise.resolve(null),
+        ]);
+        updateDataPlane(resolvedDp);
+        activeTeamIdRef.current = teamId;
         setActiveTeamId(teamId);
-        await mintProductToken(teamId);
       }
     },
-    [apiBase, mintProductToken],
+    [
+      apiBase,
+      product,
+      invalidateTokenCache,
+      mintProductToken,
+      updateDataPlane,
+    ],
   );
 
   const getProductBearerToken = useCallback(async (): Promise<string | null> => {
-    if (productToken && Date.now() < tokenExpiresAtRef.current) {
-      return productToken;
+    if (productTokenRef.current && Date.now() < tokenExpiresAtRef.current) {
+      return productTokenRef.current;
     }
-    return mintProductToken(activeTeamId);
-  }, [productToken, activeTeamId, mintProductToken]);
+    return mintProductToken(activeTeamIdRef.current);
+  }, [mintProductToken]);
 
   const signOut = useCallback(async () => {
     try {
@@ -253,13 +461,14 @@ export const OpswaySessionProvider: React.FC<OpswaySessionProviderProps> = ({
     }
     setUser(null);
     setTeams([]);
+    activeTeamIdRef.current = null;
     setActiveTeamId(null);
-    setProductToken(null);
-    tokenExpiresAtRef.current = 0;
+    invalidateTokenCache();
+    updateDataPlane(null);
     if (typeof window !== "undefined") {
       window.location.replace(getHubLoginUrl(undefined, hubAppUrl));
     }
-  }, [apiBase, hubAppUrl]);
+  }, [apiBase, hubAppUrl, invalidateTokenCache, updateDataPlane]);
 
   const isProductEnabled = useCallback(
     (slug: BillingProductSlug) => {
@@ -288,10 +497,11 @@ export const OpswaySessionProvider: React.FC<OpswaySessionProviderProps> = ({
       entitlements,
       platformVisible,
       productToken,
+      dataPlane,
       hubApiUrl: apiBase,
       hubAppUrl,
       switchTeam,
-      refreshSession: loadSession,
+      refreshSession,
       getProductBearerToken,
       signOut,
       isProductEnabled,
@@ -307,10 +517,11 @@ export const OpswaySessionProvider: React.FC<OpswaySessionProviderProps> = ({
       entitlements,
       platformVisible,
       productToken,
+      dataPlane,
       apiBase,
       hubAppUrl,
       switchTeam,
-      loadSession,
+      refreshSession,
       getProductBearerToken,
       signOut,
       isProductEnabled,

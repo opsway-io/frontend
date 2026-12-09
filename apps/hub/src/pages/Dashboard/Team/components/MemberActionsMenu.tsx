@@ -16,6 +16,7 @@ import {
   IGetTeamResponse,
   IGetTeamUserResponse,
 } from "../../../../api/endpoints/teams";
+import ConfirmDialog from "../../../../components/ConfirmDialog/ConfirmDialog";
 import { Restrict, Role } from "../../../../components/Restrict";
 import { removeTeamUser } from "../../../../hooks/team.query";
 import ChangeRoleDialog from "./ChangeRoleDialog";
@@ -33,15 +34,26 @@ const MemberActionsMenu: FunctionComponent<MemberActionsMenuProps> = ({
   const [openChangeRoleDialog, setOpenChangeRoleDialog] = useState(false);
   const [openTransferOwnershipDialog, setOpenTransferOwnershipDialog] =
     useState(false);
+  const [openRemoveDialog, setOpenRemoveDialog] = useState(false);
+  const [removing, setRemoving] = useState(false);
+
+  const memberName = user.displayName || user.name;
 
   const removeUser = async () => {
+    setRemoving(true);
     try {
       await removeTeamUser(team.id, user.id);
+      enqueueSnackbar(`Removed ${memberName} from the team.`, {
+        variant: "success",
+      });
+      setOpenRemoveDialog(false);
     } catch {
       enqueueSnackbar(
-        `Failed to remove ${user.displayName || user.name} from the team.`,
+        `Failed to remove ${memberName} from the team.`,
         { variant: "error" },
       );
+    } finally {
+      setRemoving(false);
     }
   };
 
@@ -83,7 +95,7 @@ const MemberActionsMenu: FunctionComponent<MemberActionsMenuProps> = ({
 
           <ListDivider />
 
-          <MenuItem color="danger" onClick={removeUser}>
+          <MenuItem color="danger" onClick={() => setOpenRemoveDialog(true)}>
             <ListItemDecorator sx={{ color: "inherit" }}>
               <IoTrashOutline />
             </ListItemDecorator>
@@ -91,6 +103,21 @@ const MemberActionsMenu: FunctionComponent<MemberActionsMenuProps> = ({
           </MenuItem>
         </Menu>
       </Dropdown>
+
+      <ConfirmDialog
+        open={openRemoveDialog}
+        title="Remove team member?"
+        confirmLabel="Remove from team"
+        loading={removing}
+        onClose={() => setOpenRemoveDialog(false)}
+        onConfirm={() => {
+          void removeUser();
+        }}
+      >
+        Are you sure you want to remove <strong>{memberName}</strong> from{" "}
+        <strong>{team.displayName || team.name}</strong>? They will immediately
+        lose access to this workspace across all Opsway products.
+      </ConfirmDialog>
 
       {/* Mounted only while open so they start from the member's current state. */}
       {openChangeRoleDialog && (

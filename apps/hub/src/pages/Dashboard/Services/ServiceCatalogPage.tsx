@@ -33,6 +33,7 @@ import {
 } from "react-icons/io5";
 import { PiTerminalWindowBold } from "react-icons/pi";
 import { enqueueSnackbar } from "notistack";
+import ConfirmDialog from "../../../components/ConfirmDialog/ConfirmDialog";
 import Container from "../../../components/Container/Container";
 import {
   useDeleteServiceCatalogItem,
@@ -96,6 +97,8 @@ const ServiceCatalogPage: FunctionComponent = () => {
 
   const [modalOpen, setModalOpen] = useState(false);
   const [form, setForm] = useState<ServiceFormState>(EMPTY_FORM);
+  const [pendingDeleteService, setPendingDeleteService] =
+    useState<ServiceCatalogItem | null>(null);
 
   const services = useMemo(() => catalogData?.services ?? [], [catalogData]);
   const discoveredLogServices = useMemo(() => logSearchData?.services ?? [], [logSearchData]);
@@ -428,14 +431,7 @@ const ServiceCatalogPage: FunctionComponent = () => {
                                 variant="plain"
                                 color="danger"
                                 aria-label={`Delete ${svc.name}`}
-                                onClick={() =>
-                                  deleteItem.mutate(svc.id, {
-                                    onSuccess: () =>
-                                      enqueueSnackbar("Service removed from catalog", {
-                                        variant: "success",
-                                      }),
-                                  })
-                                }
+                                onClick={() => setPendingDeleteService(svc)}
                               >
                                 <IoTrashOutline size={16} />
                               </IconButton>
@@ -569,6 +565,34 @@ const ServiceCatalogPage: FunctionComponent = () => {
           </DialogContent>
         </ModalDialog>
       </Modal>
+
+      <ConfirmDialog
+        open={Boolean(pendingDeleteService)}
+        title="Remove service from catalog?"
+        confirmLabel="Remove service"
+        loading={deleteItem.isPending}
+        onClose={() => setPendingDeleteService(null)}
+        onConfirm={() => {
+          if (!pendingDeleteService) return;
+          deleteItem.mutate(pendingDeleteService.id, {
+            onSuccess: () => {
+              enqueueSnackbar("Service removed from catalog", {
+                variant: "success",
+              });
+              setPendingDeleteService(null);
+            },
+            onError: () => {
+              enqueueSnackbar("Failed to remove service from catalog", {
+                variant: "error",
+              });
+            },
+          });
+        }}
+      >
+        Remove <strong>{pendingDeleteService?.name}</strong> from the service
+        catalog? Monitor and Log-Search correlation metadata for this service
+        will be deleted.
+      </ConfirmDialog>
     </>
   );
 };

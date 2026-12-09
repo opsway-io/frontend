@@ -7,6 +7,7 @@ import { QueryClientProvider } from "@tanstack/react-query";
 import { getQueryClient } from "./hooks/queryClient";
 import { Helmet } from "react-helmet";
 import { SnackbarProvider } from "./components/Snackbar/SnackbarProvider";
+import HubSessionReconciler from "./components/HubSessionReconciler";
 import Routes from "./routes/routes";
 import { installInterceptors } from "./api/installInterceptors";
 import { JoyTheme } from "@opsway/ui";
@@ -40,7 +41,9 @@ root.render(
               backgroundColor: "background.body",
             }}
           >
-            <Routes />
+            <HubSessionReconciler>
+              <Routes />
+            </HubSessionReconciler>
           </Box>
         </SnackbarProvider>
       </CssVarsProvider>

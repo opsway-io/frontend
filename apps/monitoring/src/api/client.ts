@@ -124,6 +124,11 @@ client.interceptors.request.use(async (config) => {
   if (dataPlaneProxyBase) {
     config.baseURL = dataPlaneProxyBase;
     config.withCredentials = true;
+    const token = await getProductToken();
+    if (token) {
+      config.headers = config.headers ?? {};
+      config.headers.Authorization = `Bearer ${token}`;
+    }
     return config;
   }
 

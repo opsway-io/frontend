@@ -11,7 +11,7 @@ import Routes from "./routes/routes";
 import { OpswaySessionProvider } from "@opsway/shell";
 import { JoyTheme } from "@opsway/ui";
 import { installInterceptors } from "./api/installInterceptors";
-import { getHubApiUrl } from "./api/client";
+import { getHubApiUrl, setDataPlaneProxyBase } from "./api/client";
 import HubSessionBridge from "./components/HubSessionBridge";
 
 installInterceptors();
@@ -43,7 +43,15 @@ root.render(
               backgroundColor: "background.body",
             }}
           >
-            <OpswaySessionProvider hubApiUrl={getHubApiUrl()} product="managed_agent">
+            <OpswaySessionProvider
+              hubApiUrl={getHubApiUrl()}
+              product="managed_agent"
+              onDataPlaneChange={(dp) =>
+                setDataPlaneProxyBase(
+                  dp?.mode === "byoc_tunnel" ? dp.proxyBaseUrl : null,
+                )
+              }
+            >
               <HubSessionBridge>
                 <Routes />
               </HubSessionBridge>

@@ -24,6 +24,7 @@ export type {
   OpswaySessionProviderProps,
   OpswaySessionState,
   OpswayUserProfile,
+  ProductDataPlaneResolution,
 } from "./session";
 export { OpswayQuotaBanner } from "./OpswayQuotaBanner";
 export type { OpswayQuotaBannerProps } from "./OpswayQuotaBanner";

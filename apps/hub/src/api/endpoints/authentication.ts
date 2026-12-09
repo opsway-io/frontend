@@ -123,6 +123,46 @@ export interface IGetMeResponse {
 }
 
 export async function getMe(): Promise<IGetMeResponse> {
-  const response = await client.get<IGetMeResponse>("/v1/auth/me");
+  const response = await client.get<IGetMeResponse>("/v1/auth/me", {
+    headers: {
+      Authorization: "", // Skip request-side logout interceptor during boot/OAuth reconciliation
+    },
+  });
   return response.data;
+}
+
+export async function setActiveTeam(teamId: number): Promise<void> {
+  await client.post(
+    "/v1/auth/active-team",
+    { teamId },
+    {
+      headers: {
+        Authorization: "",
+      },
+    },
+  );
+}
+
+export function readActiveTeamCookie(): number | undefined {
+  if (typeof document === "undefined") return undefined;
+  const match = document.cookie
+    .split(";")
+    .map((part) => part.trim())
+    .find((part) => part.startsWith("opsway_team_id="));
+  if (!match) return undefined;
+  const parsed = Number(decodeURIComponent(match.slice("opsway_team_id=".length)));
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : undefined;
+}
+
+export function clearActiveTeamCookie(): void {
+  if (typeof document === "undefined") return;
+  document.cookie = "opsway_team_id=; Path=/; Max-Age=0; SameSite=Lax";
+  if (
+    typeof window !== "undefined" &&
+    (window.location.hostname === "opsway.eu" ||
+      window.location.hostname.endsWith(".opsway.eu"))
+  ) {
+    document.cookie =
+      "opsway_team_id=; Path=/; Domain=opsway.eu; Max-Age=0; SameSite=Lax";
+  }
 }

@@ -3,7 +3,9 @@ import { FunctionComponent } from "react";
 import { Helmet } from "react-helmet";
 import { IoAdd } from "react-icons/io5";
 import { useNavigate } from "react-router-dom";
+import * as AuthenticationAPI from "../../../api/endpoints/authentication";
 import useAuthenticationStore from "../../../hooks/authentication.store";
+import { getQueryClient } from "../../../hooks/queryClient";
 import { useUserTeams } from "../../../hooks/user.query";
 import AuthCard from "../components/AuthCard";
 import TeamListItem from "./TeamListItem";
@@ -15,8 +17,14 @@ const TeamSelectionPage: FunctionComponent = () => {
     authentication.currentUserId,
   );
 
-  const handleTeamSelect = (teamId: number) => {
+  const handleTeamSelect = async (teamId: number) => {
+    try {
+      await AuthenticationAPI.setActiveTeam(teamId);
+    } catch {
+      // Proceed even if active-team cookie sync fails transiently
+    }
     authentication.setCurrentTeamID(teamId);
+    await getQueryClient().invalidateQueries();
     navigate("/", { replace: true });
   };
 
@@ -89,7 +97,7 @@ const TeamSelectionPage: FunctionComponent = () => {
           color="neutral"
           sx={{ alignSelf: "center" }}
           onClick={() => {
-            authentication.logOut();
+            void authentication.logOut();
           }}
         >
           Log me out

@@ -2,6 +2,7 @@
 
 import React, { useEffect, useRef, useState } from "react";
 import { getAppMeta, OpswayAppId, SUITE_APPS } from "./apps";
+import { getHubLoginUrl } from "./hubLinks";
 import {
   AppsGridIcon,
   BookGuideIcon,
@@ -18,6 +19,7 @@ import {
 export interface OpswayTeamOption {
   id: number | string;
   name: string;
+  displayName?: string | null;
 }
 
 export interface OpswayTopBarProps {
@@ -185,7 +187,6 @@ export function OpswayTopBar({
           gap: 6,
           minWidth: 0,
           flex: 1,
-          overflow: "hidden",
         }}
       >
         {isMobile && onOpenMobileMenu && (
@@ -389,6 +390,7 @@ export function OpswayTopBar({
             alignItems: "center",
             gap: 8,
             minWidth: 0,
+            overflow: "hidden",
             paddingLeft: 2,
           }}
         >
@@ -489,7 +491,65 @@ export function OpswayTopBar({
           {!isMobile && <span>Guide</span>}
         </a>
 
-        {/* Account & Workspace menu */}
+        {/* Account & Workspace menu (or clean Sign in button when unauthenticated) */}
+        {!isAuthenticated ? (
+          onLogin ? (
+            <button
+              type="button"
+              onClick={onLogin}
+              onMouseEnter={() => setHoveredId("sign-in-trigger")}
+              onMouseLeave={() => setHoveredId(null)}
+              style={{
+                height: 30,
+                padding: "0 12px",
+                display: "inline-flex",
+                alignItems: "center",
+                gap: 6,
+                borderRadius: 8,
+                border: "1px solid rgba(107, 160, 194, 0.35)",
+                background:
+                  hoveredId === "sign-in-trigger"
+                    ? "rgba(107, 160, 194, 0.24)"
+                    : "rgba(107, 160, 194, 0.14)",
+                color: COLORS.textPrimary,
+                fontSize: 12.5,
+                fontWeight: 600,
+                cursor: "pointer",
+                transition: "background-color 120ms",
+              }}
+            >
+              <LogInIcon size={14} color={COLORS.textPrimary} />
+              <span>Sign in</span>
+            </button>
+          ) : (
+            <a
+              href={getHubLoginUrl()}
+              onMouseEnter={() => setHoveredId("sign-in-trigger")}
+              onMouseLeave={() => setHoveredId(null)}
+              style={{
+                height: 30,
+                padding: "0 12px",
+                display: "inline-flex",
+                alignItems: "center",
+                gap: 6,
+                borderRadius: 8,
+                border: "1px solid rgba(107, 160, 194, 0.35)",
+                backgroundColor:
+                  hoveredId === "sign-in-trigger"
+                    ? "rgba(107, 160, 194, 0.24)"
+                    : "rgba(107, 160, 194, 0.14)",
+                color: COLORS.textPrimary,
+                fontSize: 12.5,
+                fontWeight: 600,
+                textDecoration: "none",
+                transition: "background-color 120ms",
+              }}
+            >
+              <LogInIcon size={14} color={COLORS.textPrimary} />
+              <span>Sign in</span>
+            </a>
+          )
+        ) : (
         <div ref={accountRef} style={{ position: "relative" }}>
           <button
             type="button"
@@ -655,7 +715,9 @@ export function OpswayTopBar({
                     Switch team
                   </div>
                   {teams.map((team) => {
-                    const selected = team.id === currentTeamId;
+                    const selected =
+                      currentTeamId != null &&
+                      String(team.id) === String(currentTeamId);
                     const itemKey = `team-${team.id}`;
                     return (
                       <button
@@ -696,7 +758,7 @@ export function OpswayTopBar({
                             whiteSpace: "nowrap",
                           }}
                         >
-                          {team.name}
+                          {team.displayName || team.name}
                         </span>
                         {selected && (
                           <CheckIcon size={14} color={activeMeta.accentColor} />
@@ -866,6 +928,7 @@ export function OpswayTopBar({
             </div>
           )}
         </div>
+        )}
       </div>
     </header>
   );

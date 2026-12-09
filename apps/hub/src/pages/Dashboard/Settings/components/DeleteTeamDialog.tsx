@@ -10,6 +10,7 @@ import {
 import { enqueueSnackbar } from "notistack";
 import { FunctionComponent, useState } from "react";
 import { IoWarningOutline } from "react-icons/io5";
+import { clearActiveTeamCookie } from "../../../../api/endpoints/authentication";
 import { IGetTeamResponse } from "../../../../api/endpoints/teams";
 import {
   Dialog,
@@ -38,6 +39,7 @@ const DeleteTeamDialog: FunctionComponent<DeleteTeamDialogProps> = ({
   const handleDelete = async () => {
     try {
       await deleteTeam();
+      clearActiveTeamCookie();
       setCurrentTeamID(undefined);
       onClose();
     } catch {

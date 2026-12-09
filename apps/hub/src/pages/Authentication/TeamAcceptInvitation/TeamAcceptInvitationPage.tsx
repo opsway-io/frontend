@@ -8,6 +8,7 @@ import { IoAlertCircleOutline } from "react-icons/io5";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { useWindowSize } from "react-use";
 import Avatar from "../../../components/Avatar/Avatar";
+import * as AuthenticationAPI from "../../../api/endpoints/authentication";
 import useAuthenticationStore from "../../../hooks/authentication.store";
 import { useAcceptTeamInvite, useCurrentTeam } from "../../../hooks/team.query";
 import { useCurrentUser } from "../../../hooks/user.query";
@@ -82,6 +83,7 @@ const TeamAcceptInvitationPage: FunctionComponent = () => {
     acceptTeamInvite(token, {
       onSuccess: () => {
         if (claims.team_id) {
+          void AuthenticationAPI.setActiveTeam(claims.team_id).catch(() => {});
           setCurrentTeamID(claims.team_id);
         }
       },
@@ -175,8 +177,8 @@ const TeamAcceptInvitationPage: FunctionComponent = () => {
             <Button
               size="md"
               fullWidth
-              onClick={() => {
-                logOut();
+              onClick={async () => {
+                await logOut();
                 const returnTo = encodeURIComponent(
                   `/login/team/invite?token=${token}`,
                 );

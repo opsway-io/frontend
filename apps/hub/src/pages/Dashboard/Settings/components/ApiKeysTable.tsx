@@ -8,8 +8,9 @@ import {
   Typography,
 } from "@mui/joy";
 import { enqueueSnackbar } from "notistack";
-import { FunctionComponent, ReactNode } from "react";
+import { FunctionComponent, ReactNode, useState } from "react";
 import { IoTrashOutline } from "react-icons/io5";
+import ConfirmDialog from "../../../../components/ConfirmDialog/ConfirmDialog";
 import { useApiKeys, useDeleteApiKey } from "../../../../hooks/apikeys.query";
 
 const MessageRow: FunctionComponent<{ children: ReactNode }> = ({
@@ -38,20 +39,28 @@ const formatDate = (value?: string | null, fallback = "Never") => {
 
 const ApiKeysTable: FunctionComponent = () => {
   const { data, isPending: isLoading } = useApiKeys();
-  const { mutate: deleteApiKey } = useDeleteApiKey();
+  const { mutate: deleteApiKey, isPending: isRevoking } = useDeleteApiKey();
+  const [pendingRevokeKey, setPendingRevokeKey] = useState<{
+    id: number;
+    name: string;
+  } | null>(null);
   const apiKeys = data?.apiKeys ?? [];
 
-  const revoke = (keyId: number) =>
-    deleteApiKey(keyId, {
+  const confirmRevoke = () => {
+    if (!pendingRevokeKey) return;
+    deleteApiKey(pendingRevokeKey.id, {
       onSuccess: () => {
         enqueueSnackbar("API key revoked", { variant: "success" });
+        setPendingRevokeKey(null);
       },
       onError: () => {
         enqueueSnackbar("Failed to revoke API key", { variant: "error" });
       },
     });
+  };
 
   return (
+    <>
     <Sheet variant="outlined" sx={{ borderRadius: "md", overflow: "auto" }}>
       <Table
         sx={{
@@ -123,7 +132,9 @@ const ApiKeysTable: FunctionComponent = () => {
                     variant="plain"
                     color="danger"
                     aria-label={`Revoke key ${key.name}`}
-                    onClick={() => revoke(key.id)}
+                    onClick={() =>
+                      setPendingRevokeKey({ id: key.id, name: key.name })
+                    }
                   >
                     <IoTrashOutline />
                   </IconButton>
@@ -134,6 +145,20 @@ const ApiKeysTable: FunctionComponent = () => {
         </tbody>
       </Table>
     </Sheet>
+
+    <ConfirmDialog
+      open={Boolean(pendingRevokeKey)}
+      title="Revoke API key?"
+      confirmLabel="Revoke key"
+      loading={isRevoking}
+      onClose={() => setPendingRevokeKey(null)}
+      onConfirm={confirmRevoke}
+    >
+      Revoking <strong>{pendingRevokeKey?.name}</strong> will immediately break
+      any shippers, scripts, or MCP clients authenticating with this key. This
+      action cannot be undone.
+    </ConfirmDialog>
+    </>
   );
 };
 

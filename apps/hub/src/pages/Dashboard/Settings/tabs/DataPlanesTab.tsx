@@ -18,6 +18,7 @@ import type {
   TeamDataPlane,
 } from "../../../../api/endpoints/dataPlanes";
 import type { ProductSlug } from "../../../../api/endpoints/platform";
+import ConfirmDialog from "../../../../components/ConfirmDialog/ConfirmDialog";
 import SettingsCard from "../../../../components/SettingsCard/SettingsCard";
 import useAuthenticationStore from "../../../../hooks/authentication.store";
 import {
@@ -99,6 +100,11 @@ const DataPlanesTab: FunctionComponent = () => {
   >({});
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [pendingAction, setPendingAction] = useState<
+    | { type: "mode"; dp: TeamDataPlane; mode: DataPlaneMode }
+    | { type: "rotate"; dp: TeamDataPlane }
+    | null
+  >(null);
 
   const handleCopy = async (id: string, value: string) => {
     try {
@@ -236,7 +242,14 @@ const DataPlanesTab: FunctionComponent = () => {
                           variant={!isByoc ? "solid" : "outlined"}
                           color={!isByoc ? "primary" : "neutral"}
                           disabled={configureMutation.isPending}
-                          onClick={() => handleSetMode(dp, "managed_saas")}
+                          onClick={() => {
+                            if (!isByoc) return;
+                            setPendingAction({
+                              type: "mode",
+                              dp,
+                              mode: "managed_saas",
+                            });
+                          }}
                         >
                           Managed SaaS
                         </Button>
@@ -245,7 +258,14 @@ const DataPlanesTab: FunctionComponent = () => {
                           variant={isByoc ? "solid" : "outlined"}
                           color={isByoc ? "primary" : "neutral"}
                           disabled={configureMutation.isPending}
-                          onClick={() => handleSetMode(dp, "byoc_tunnel")}
+                          onClick={() => {
+                            if (isByoc) return;
+                            setPendingAction({
+                              type: "mode",
+                              dp,
+                              mode: "byoc_tunnel",
+                            });
+                          }}
                         >
                           BYOC Reverse Tunnel
                         </Button>
@@ -303,7 +323,9 @@ const DataPlanesTab: FunctionComponent = () => {
                             variant="outlined"
                             color="warning"
                             disabled={rotateMutation.isPending}
-                            onClick={() => handleRotate(dp.product)}
+                            onClick={() =>
+                              setPendingAction({ type: "rotate", dp })
+                            }
                           >
                             Rotate relay token
                           </Button>
@@ -397,6 +419,72 @@ const DataPlanesTab: FunctionComponent = () => {
           )}
         </Stack>
       </SettingsCard>
+
+      <ConfirmDialog
+        open={Boolean(pendingAction)}
+        title={
+          pendingAction?.type === "rotate"
+            ? `Rotate ${PRODUCT_META[pendingAction.dp.product].title} relay token?`
+            : pendingAction
+              ? `Switch ${PRODUCT_META[pendingAction.dp.product].title} to ${
+                  pendingAction.mode === "byoc_tunnel"
+                    ? "BYOC Reverse Tunnel"
+                    : "Managed SaaS"
+                }?`
+              : ""
+        }
+        confirmLabel={
+          pendingAction?.type === "rotate"
+            ? "Rotate token"
+            : pendingAction?.mode === "byoc_tunnel"
+              ? "Switch to BYOC"
+              : "Switch to Managed SaaS"
+        }
+        confirmColor={pendingAction?.type === "rotate" ? "danger" : "warning"}
+        loading={
+          pendingAction?.type === "rotate"
+            ? rotateMutation.isPending
+            : configureMutation.isPending
+        }
+        onClose={() => setPendingAction(null)}
+        onConfirm={() => {
+          if (!pendingAction) return;
+          const action = pendingAction;
+          if (action.type === "rotate") {
+            void handleRotate(action.dp.product).finally(() =>
+              setPendingAction(null),
+            );
+          } else {
+            void handleSetMode(action.dp, action.mode).finally(() =>
+              setPendingAction(null),
+            );
+          }
+        }}
+      >
+        {pendingAction?.type === "rotate" ? (
+          <>
+            Rotating the relay token for{" "}
+            <strong>{PRODUCT_META[pendingAction.dp.product].title}</strong> will
+            immediately revoke the existing token and disconnect any active{" "}
+            <code>opsway-relay</code> sidecar until updated with the new token.
+          </>
+        ) : pendingAction?.mode === "byoc_tunnel" ? (
+          <>
+            UI and Unified MCP traffic for{" "}
+            <strong>{PRODUCT_META[pendingAction.dp.product].title}</strong> will
+            route through your cluster&apos;s outbound{" "}
+            <code>opsway-relay</code> reverse tunnel instead of Opsway Managed
+            SaaS.
+          </>
+        ) : pendingAction ? (
+          <>
+            UI and Unified MCP traffic for{" "}
+            <strong>{PRODUCT_META[pendingAction.dp.product].title}</strong> will
+            switch back to Opsway Managed SaaS and disconnect any active BYOC
+            reverse tunnel routing.
+          </>
+        ) : null}
+      </ConfirmDialog>
     </Stack>
   );
 };

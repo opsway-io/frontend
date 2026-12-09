@@ -8,6 +8,7 @@ import QuotaBanner from "../../components/QuotaBanner/QuotaBanner";
 import Sidebar from "../../components/Sidebar/Sidebar";
 import useAuthenticationStore from "../../hooks/authentication.store";
 import { usePlatformProducts } from "../../hooks/platform.query";
+import { getQueryClient } from "../../hooks/queryClient";
 import { useCurrentTeam } from "../../hooks/team.query";
 import { useCurrentUser, useUserTeams } from "../../hooks/user.query";
 
@@ -139,10 +140,11 @@ const DashboardLayout: FunctionComponent = () => {
   const guideHref = "/info";
   const homeHref = "/";
 
-  const handleSelectTeam = (teamId: number | string) => {
+  const handleSelectTeam = async (teamId: number | string) => {
     const numericId = Number(teamId);
+    await session.switchTeam(numericId);
     authentication.setCurrentTeamID(numericId);
-    void session.switchTeam(numericId);
+    await getQueryClient().invalidateQueries();
     navigate(homeHref, { replace: true });
   };
 

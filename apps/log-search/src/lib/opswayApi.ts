@@ -2,6 +2,38 @@ export const OPSWAY_API_URL =
   process.env.NEXT_PUBLIC_OPSWAY_API_URL || "https://api.opsway.eu";
 
 export const SELECTED_TEAM_STORAGE_KEY = "opsway_selected_team_id";
+export const ACTIVE_TEAM_COOKIE_NAME = "opsway_team_id";
+
+export function readCookie(name: string): string | null {
+  if (typeof document === "undefined") return null;
+  const match = document.cookie
+    .split(";")
+    .map((part) => part.trim())
+    .find((part) => part.startsWith(`${name}=`));
+  if (!match) return null;
+  return decodeURIComponent(match.slice(name.length + 1));
+}
+
+/**
+ * Reads the shared opsway_team_id cookie first (canonical cross-subdomain
+ * source of truth), falling back to localStorage only when the cookie is absent.
+ */
+export function getPreferredOpswayTeamId(): number | null {
+  const cookieRaw = readCookie(ACTIVE_TEAM_COOKIE_NAME);
+  if (cookieRaw) {
+    const parsed = Number(cookieRaw);
+    if (Number.isFinite(parsed) && parsed > 0) {
+      return parsed;
+    }
+  }
+  if (typeof window !== "undefined") {
+    const stored = Number(window.localStorage.getItem(SELECTED_TEAM_STORAGE_KEY));
+    if (Number.isFinite(stored) && stored > 0) {
+      return stored;
+    }
+  }
+  return null;
+}
 
 export interface OpswayTeamSummary {
   id: number;
@@ -77,11 +109,16 @@ export async function resolveLogSearchDataPlane(
 let cachedProductToken: string | null = null;
 let cachedProductTokenTeamId: number | null = null;
 let cachedProductTokenExpiresAt = 0;
+let inFlightMint: {
+  teamId: number | null;
+  promise: Promise<string | null>;
+} | null = null;
 
 export function clearHubProductSessionToken(): void {
   cachedProductToken = null;
   cachedProductTokenTeamId = null;
   cachedProductTokenExpiresAt = 0;
+  inFlightMint = null;
 }
 
 /**
@@ -92,11 +129,7 @@ export function clearHubProductSessionToken(): void {
 export async function getHubProductSessionToken(
   requestedTeamId?: number | null,
 ): Promise<string | null> {
-  const storedTeamId =
-    typeof window !== "undefined"
-      ? Number(window.localStorage.getItem(SELECTED_TEAM_STORAGE_KEY)) || null
-      : null;
-  const effectiveTeamId = requestedTeamId ?? storedTeamId;
+  const effectiveTeamId = requestedTeamId ?? getPreferredOpswayTeamId();
 
   if (
     cachedProductToken &&
@@ -106,59 +139,81 @@ export async function getHubProductSessionToken(
     return cachedProductToken;
   }
 
-  try {
-    const doMint = () =>
-      fetch(`${OPSWAY_API_URL}/v1/auth/product-session`, {
-        method: "POST",
-        credentials: "include",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(
-          effectiveTeamId ? { teamId: effectiveTeamId } : {},
-        ),
-      });
+  if (inFlightMint && inFlightMint.teamId === effectiveTeamId) {
+    return inFlightMint.promise;
+  }
 
-    let res = await doMint();
-    if (res.status === 401) {
-      const refRes = await fetch(`${OPSWAY_API_URL}/v1/auth/refresh`, {
-        method: "POST",
-        credentials: "include",
-      });
-      if (refRes.ok) {
-        res = await doMint();
+  const promise = (async (): Promise<string | null> => {
+    try {
+      const doMint = () =>
+        fetch(`${OPSWAY_API_URL}/v1/auth/product-session`, {
+          method: "POST",
+          credentials: "include",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(
+            effectiveTeamId ? { teamId: effectiveTeamId } : {},
+          ),
+        });
+
+      let res = await doMint();
+      if (res.status === 401) {
+        const refRes = await fetch(`${OPSWAY_API_URL}/v1/auth/refresh`, {
+          method: "POST",
+          credentials: "include",
+        });
+        if (refRes.ok) {
+          res = await doMint();
+        }
       }
+      if (!res.ok) return null;
+
+      const data = (await res.json()) as {
+        token?: string;
+        expiresIn?: number;
+        teamId?: number;
+      };
+      if (!data.token) return null;
+
+      cachedProductToken = data.token;
+      cachedProductTokenTeamId = effectiveTeamId ?? data.teamId ?? null;
+      cachedProductTokenExpiresAt =
+        Date.now() + Math.max(60, (data.expiresIn ?? 900) - 60) * 1000;
+      return cachedProductToken;
+    } catch {
+      return null;
     }
-    if (!res.ok) return null;
+  })();
 
-    const data = (await res.json()) as {
-      token?: string;
-      expiresIn?: number;
-      teamId?: number;
-    };
-    if (!data.token) return null;
-
-    cachedProductToken = data.token;
-    cachedProductTokenTeamId = effectiveTeamId ?? data.teamId ?? null;
-    cachedProductTokenExpiresAt =
-      Date.now() + Math.max(60, (data.expiresIn ?? 900) - 60) * 1000;
-    return cachedProductToken;
-  } catch {
-    return null;
+  const entry = { teamId: effectiveTeamId, promise };
+  inFlightMint = entry;
+  try {
+    return await promise;
+  } finally {
+    if (inFlightMint === entry) {
+      inFlightMint = null;
+    }
   }
 }
 
-export function setSelectedOpswayTeamId(teamId: number | string): void {
+export async function setSelectedOpswayTeamId(
+  teamId: number | string,
+): Promise<void> {
   if (typeof window === "undefined") return;
   clearHubProductSessionToken();
   const numericId = Number(teamId);
   const normalized = String(teamId);
   window.localStorage.setItem(SELECTED_TEAM_STORAGE_KEY, normalized);
   if (numericId > 0) {
-    void fetch(`${OPSWAY_API_URL}/v1/auth/active-team`, {
-      method: "POST",
-      credentials: "include",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ teamId: numericId }),
-    }).catch(() => {});
+    try {
+      await fetch(`${OPSWAY_API_URL}/v1/auth/active-team`, {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ teamId: numericId }),
+      });
+    } catch {
+      // ignore cookie sync error
+    }
   }
   window.dispatchEvent(
     new CustomEvent("opsway-team-changed", {
@@ -221,11 +276,9 @@ export async function resolveOpswaySession(): Promise<OpswaySessionResult> {
 
   let selectedTeam: OpswayTeamSummary | undefined = teams[0];
   if (typeof window !== "undefined" && teams.length > 1) {
-    const storedId = Number(
-      window.localStorage.getItem(SELECTED_TEAM_STORAGE_KEY),
-    );
-    if (storedId > 0) {
-      const matched = teams.find((t) => Number(t.id) === storedId);
+    const preferredId = getPreferredOpswayTeamId();
+    if (preferredId && preferredId > 0) {
+      const matched = teams.find((t) => Number(t.id) === preferredId);
       if (matched) {
         selectedTeam = matched;
       }
@@ -234,6 +287,13 @@ export async function resolveOpswaySession(): Promise<OpswaySessionResult> {
 
   if (!selectedTeam?.id) {
     throw new Error("No Opsway team found for this account.");
+  }
+
+  if (typeof window !== "undefined") {
+    window.localStorage.setItem(
+      SELECTED_TEAM_STORAGE_KEY,
+      String(selectedTeam.id),
+    );
   }
 
   return {

@@ -57,6 +57,7 @@ import {
   OpswayQuotaBanner,
   OpswayTopBar,
   getHubBillingUrl,
+  getHubLoginUrl,
   getHubSettingsUrl,
   getHubTeamUrl,
 } from "@opsway/shell";
@@ -69,7 +70,9 @@ import {
   OPSWAY_API_URL,
   LogSearchDataPlaneStatus,
   OpswaySessionResult,
+  clearHubProductSessionToken,
   getHubProductSessionToken,
+  getPreferredOpswayTeamId,
   resolveLogSearchDataPlane,
   resolveOpswaySession,
   setSelectedOpswayTeamId,
@@ -143,11 +146,20 @@ export default function Home() {
   const [isSearching, setIsSearching] = useState(false);
   const [opswaySession, setOpswaySession] =
     useState<OpswaySessionResult | null>(null);
+  const [sessionChecked, setSessionChecked] = useState(false);
+  const [hasDirectToken, setHasDirectToken] = useState(false);
   const [dataPlane, setDataPlane] = useState<LogSearchDataPlaneStatus | null>(
     null,
   );
   const apiBaseRef = useRef<string>(API_BASE);
   const isByocRef = useRef<boolean>(false);
+  const activeTeamIdRef = useRef<number | null>(null);
+  const queryRef = useRef<string>(query);
+  const timeRangeRef = useRef<string>(timeRange);
+  useEffect(() => {
+    queryRef.current = query;
+    timeRangeRef.current = timeRange;
+  }, [query, timeRange]);
   const [viewMode, setViewMode] = useState<LogSearchViewMode>(() => {
     if (typeof window === "undefined") return "logs";
     const params = new URLSearchParams(window.location.search);
@@ -166,6 +178,9 @@ export default function Home() {
         tab === "integrations" || tab === "api-keys" ? tab : "general";
       window.location.replace(getHubSettingsUrl(targetTab));
       return "logs";
+    }
+    if (v === "info") {
+      return "guide";
     }
     if (
       v === "policies" ||
@@ -710,73 +725,155 @@ export default function Home() {
     }
   };
 
-  // On mount: check deep links from Opsway Incident investigation
+  // On mount: resolve Hub session & BYOC data plane BEFORE firing initial queries,
+  // preserving incoming ?query= and ?timeRange= deep-link parameters.
   useEffect(() => {
-    if (typeof window !== "undefined") {
-      const params = new URLSearchParams(window.location.search);
-      const urlQuery = params.get("query");
-      const urlRange = params.get("timeRange");
-      const urlView = params.get("view");
-      if (urlView === "guide" || urlView === "info") {
-        setViewMode("guide");
-      }
-      if (urlRange) setTimeRange(urlRange);
-      if (urlQuery) {
-        setQuery(urlQuery);
-        handleSearch(urlQuery, undefined, urlRange || undefined);
-      } else {
-        handleSearch("", undefined, urlRange || undefined);
-      }
-    }
-    fetchSavedQueries();
-    fetchServices();
-    resolveOpswaySession()
-      .then(async (sess) => {
-        if (sess.authenticated) {
-          setOpswaySession(sess);
-          if (sess.teamId) {
-            const dp = await resolveLogSearchDataPlane(sess.teamId);
-            setDataPlane(dp);
-            isByocRef.current = dp.mode === "byoc_tunnel";
-            apiBaseRef.current = dp.apiBase || API_BASE;
-            if (dp.mode === "byoc_tunnel") {
-              fetchSavedQueries();
-              fetchServices();
-              handleSearch(undefined, undefined, undefined);
-            }
-          }
+    let cancelled = false;
+
+    const init = async () => {
+      let urlQuery: string | null = null;
+      let urlRange: string | null = null;
+      let directTokenPresent = false;
+
+      if (typeof window !== "undefined") {
+        const params = new URLSearchParams(window.location.search);
+        urlQuery = params.get("query");
+        urlRange = params.get("timeRange");
+        const urlView = params.get("view");
+        const urlToken = params.get("token");
+
+        if (urlToken) {
+          localStorage.setItem("opsway_access_token", urlToken);
+          directTokenPresent = true;
+        } else if (localStorage.getItem("opsway_access_token")) {
+          directTokenPresent = true;
         }
-      })
-      .catch(() => {});
+
+        if (urlView === "guide" || urlView === "info") {
+          setViewMode("guide");
+        }
+        if (urlRange) {
+          setTimeRange(urlRange);
+          timeRangeRef.current = urlRange;
+        }
+        if (urlQuery) {
+          setQuery(urlQuery);
+          queryRef.current = urlQuery;
+        }
+      }
+
+      setHasDirectToken(directTokenPresent);
+
+      let authenticated = false;
+      try {
+        const sess = await resolveOpswaySession();
+        if (cancelled) return;
+        setOpswaySession(sess);
+        if (sess.authenticated && sess.teamId) {
+          authenticated = true;
+          activeTeamIdRef.current = sess.teamId;
+          const dp = await resolveLogSearchDataPlane(sess.teamId);
+          if (cancelled) return;
+          setDataPlane(dp);
+          isByocRef.current = dp.mode === "byoc_tunnel";
+          apiBaseRef.current = dp.apiBase || API_BASE;
+          await getHubProductSessionToken(sess.teamId);
+        }
+      } catch {
+        // Leave opswaySession null; unauthenticated state handled below.
+      } finally {
+        if (!cancelled) {
+          setSessionChecked(true);
+        }
+      }
+
+      if (cancelled) return;
+
+      if (authenticated || directTokenPresent || auth0.isAuthenticated) {
+        void fetchSavedQueries();
+        void fetchServices();
+        void handleSearch(urlQuery ?? "", undefined, urlRange || undefined);
+      }
+    };
+
+    void init();
+
+    const syncFromCookie = async () => {
+      const cookieTeamId = getPreferredOpswayTeamId();
+      if (
+        !cookieTeamId ||
+        !activeTeamIdRef.current ||
+        cookieTeamId === activeTeamIdRef.current
+      ) {
+        return;
+      }
+      clearHubProductSessionToken();
+      try {
+        const sess = await resolveOpswaySession();
+        if (cancelled || !sess.authenticated || !sess.teamId) return;
+        activeTeamIdRef.current = sess.teamId;
+        setOpswaySession(sess);
+        const dp = await resolveLogSearchDataPlane(sess.teamId);
+        if (cancelled) return;
+        setDataPlane(dp);
+        isByocRef.current = dp.mode === "byoc_tunnel";
+        apiBaseRef.current = dp.apiBase || API_BASE;
+        await getHubProductSessionToken(sess.teamId);
+        void fetchSavedQueries();
+        void fetchServices();
+        void handleSearch(queryRef.current, undefined, timeRangeRef.current);
+      } catch {
+        // ignore cross-tab refresh errors
+      }
+    };
+
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === "visible") {
+        void syncFromCookie();
+      }
+    };
+    const handleFocus = () => {
+      void syncFromCookie();
+    };
+
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+    window.addEventListener("focus", handleFocus);
+
     return () => {
+      cancelled = true;
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
+      window.removeEventListener("focus", handleFocus);
       stopLiveTailing();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const handleSelectTeam = (nextTeamId: number | string) => {
-    setSelectedOpswayTeamId(nextTeamId);
-    resolveOpswaySession()
-      .then(async (sess) => {
-        if (sess.authenticated) {
-          setOpswaySession(sess);
-          if (sess.teamId) {
-            const dp = await resolveLogSearchDataPlane(sess.teamId);
-            setDataPlane(dp);
-            isByocRef.current = dp.mode === "byoc_tunnel";
-            apiBaseRef.current = dp.apiBase || API_BASE;
-            fetchSavedQueries();
-            fetchServices();
-            handleSearch();
-          }
+  const handleSelectTeam = async (nextTeamId: number | string) => {
+    await setSelectedOpswayTeamId(nextTeamId);
+    try {
+      const sess = await resolveOpswaySession();
+      if (sess.authenticated) {
+        setOpswaySession(sess);
+        if (sess.teamId) {
+          activeTeamIdRef.current = sess.teamId;
+          const dp = await resolveLogSearchDataPlane(sess.teamId);
+          setDataPlane(dp);
+          isByocRef.current = dp.mode === "byoc_tunnel";
+          apiBaseRef.current = dp.apiBase || API_BASE;
+          await getHubProductSessionToken(sess.teamId);
+          void fetchSavedQueries();
+          void fetchServices();
+          void handleSearch(queryRef.current, undefined, timeRangeRef.current);
         }
-      })
-      .catch(() => {});
+      }
+    } catch {
+      // ignore team switch refresh errors
+    }
   };
 
   const handleLogin = () => {
     if (typeof window !== "undefined") {
-      window.location.assign("https://my.opsway.eu/login");
+      window.location.assign(getHubLoginUrl(window.location.href));
       return;
     }
     auth0.loginWithRedirect();
@@ -922,6 +1019,7 @@ export default function Home() {
   };
 
   const handleLogout = async () => {
+    clearHubProductSessionToken();
     try {
       await fetch(`${OPSWAY_API_URL}/v1/auth/logout`, {
         method: "POST",
@@ -938,9 +1036,10 @@ export default function Home() {
       });
       return;
     }
+    activeTeamIdRef.current = null;
     setOpswaySession(null);
     if (typeof window !== "undefined") {
-      window.location.assign("https://my.opsway.eu/login");
+      window.location.assign(getHubLoginUrl(window.location.href));
     }
   };
 
@@ -1055,7 +1154,75 @@ export default function Home() {
           {/* Main scrollable workspace (mirrors DashboardLayout + Container) */}
           <main className="flex-1 min-w-0 h-full overflow-auto">
           <div className="w-full max-w-[1600px] mx-auto px-4 py-4 md:px-6 md:pt-8 md:pb-12 flex flex-col gap-4">
-            {viewMode === "policies" ? (
+            {viewMode === "guide" ? (
+              <LogSearchGuide
+                onOpenErrorLogs={() => {
+                  stopLiveTailing();
+                  setViewMode("logs");
+                  setQuery("level = 'ERROR'");
+                  if (effectiveAuthenticated || hasDirectToken) {
+                    void handleSearch("level = 'ERROR'");
+                  }
+                }}
+                onOpenHistogram={() => {
+                  stopLiveTailing();
+                  setViewMode("dashboard");
+                }}
+                onOpenLiveTail={() => {
+                  setViewMode("logs");
+                  if (!isLive && (effectiveAuthenticated || hasDirectToken)) {
+                    toggleLiveTailing();
+                  }
+                }}
+              />
+            ) : !sessionChecked ? (
+              <Box
+                sx={{
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  minHeight: "60vh",
+                }}
+              >
+                <CircularProgress size={32} />
+              </Box>
+            ) : !effectiveAuthenticated && !hasDirectToken ? (
+              <Paper
+                elevation={0}
+                sx={{
+                  maxWidth: 480,
+                  mx: "auto",
+                  mt: 8,
+                  p: 4,
+                  borderRadius: "14px",
+                  bgcolor: "#191c22",
+                  border: "1px solid rgba(255, 255, 255, 0.08)",
+                  display: "flex",
+                  flexDirection: "column",
+                  gap: 2,
+                  alignItems: "flex-start",
+                }}
+              >
+                <Typography variant="h5" sx={{ color: "#e7e9ee", fontWeight: 600 }}>
+                  Sign in to Opsway Log Search
+                </Typography>
+                <Typography sx={{ fontSize: "0.95rem", color: "#a3aab7" }}>
+                  Authenticate with your Opsway Hub workspace to query structured
+                  logs, inspect severity histograms, and tail live streams.
+                </Typography>
+                <Box sx={{ display: "flex", gap: 1.5, flexWrap: "wrap", pt: 1 }}>
+                  <Button variant="contained" onClick={handleLogin}>
+                    Sign in with Opsway Hub
+                  </Button>
+                  <Button
+                    variant="outlined"
+                    onClick={() => setViewMode("guide")}
+                  >
+                    Explore Guide
+                  </Button>
+                </Box>
+              </Paper>
+            ) : viewMode === "policies" ? (
               <RetentionPoliciesPanel
                 getAccessToken={getEffectiveToken}
                 onOpenBilling={() => {
@@ -1066,23 +1233,6 @@ export default function Home() {
               <McpIngestionPanel
                 onOpenApiKeys={() => {
                   window.location.assign(getHubSettingsUrl("api-keys"));
-                }}
-              />
-            ) : viewMode === "guide" ? (
-              <LogSearchGuide
-                onOpenErrorLogs={() => {
-                  stopLiveTailing();
-                  setViewMode("logs");
-                  setQuery("level = 'ERROR'");
-                  handleSearch("level = 'ERROR'");
-                }}
-                onOpenHistogram={() => {
-                  stopLiveTailing();
-                  setViewMode("dashboard");
-                }}
-                onOpenLiveTail={() => {
-                  setViewMode("logs");
-                  if (!isLive) toggleLiveTailing();
                 }}
               />
             ) : (

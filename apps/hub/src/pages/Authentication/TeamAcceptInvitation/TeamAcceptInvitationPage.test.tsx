@@ -1,6 +1,6 @@
 import { CssVarsProvider } from "@mui/joy";
 import { JoyTheme } from "@opsway/ui";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { jwtDecode } from "jwt-decode";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -111,7 +111,7 @@ describe("TeamAcceptInvitationPage", () => {
     ).toBeInTheDocument();
   });
 
-  it("shows account mismatch when signed in as different email", () => {
+  it("shows account mismatch when signed in as different email", async () => {
     vi.mocked(jwtDecode).mockReturnValue({
       sub: "invited@example.com",
       team_id: 1,
@@ -135,10 +135,12 @@ describe("TeamAcceptInvitationPage", () => {
     fireEvent.click(switchBtn);
 
     expect(mockLogOut).toHaveBeenCalled();
-    expect(mockNavigate).toHaveBeenCalledWith(
-      expect.stringContaining("/login?returnTo="),
-      { replace: true },
-    );
+    await waitFor(() => {
+      expect(mockNavigate).toHaveBeenCalledWith(
+        expect.stringContaining("/login?returnTo="),
+        { replace: true },
+      );
+    });
   });
 
   it("automatically calls acceptTeamInvite when email matches", () => {

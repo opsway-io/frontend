@@ -1,6 +1,6 @@
 "use client";
 
-import React from "react";
+import React, { useEffect, useState } from "react";
 
 export type BillingProductSlug =
   | "monitoring"
@@ -331,6 +331,18 @@ export function ProductUsageCard({
   const enabled = entitlement?.enabled ?? true;
   const resetDate = formatDateShort(entitlement?.usageResetAt);
   const badge = enforcementBadge(enforcement);
+  const [confirmDisableOpen, setConfirmDisableOpen] = useState(false);
+
+  useEffect(() => {
+    if (!confirmDisableOpen) return;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setConfirmDisableOpen(false);
+      }
+    };
+    document.addEventListener("keydown", handleKeyDown);
+    return () => document.removeEventListener("keydown", handleKeyDown);
+  }, [confirmDisableOpen]);
 
   const plans = buildProductPlans(product, addonCatalog);
   const otherPlans = plans.filter((p) => p.tier !== tier);
@@ -437,21 +449,36 @@ export function ProductUsageCard({
 
         {onToggleEnabled && (
           <label
+            title={
+              canManageBilling
+                ? enabled
+                  ? `Disable ${title}`
+                  : `Enable ${title}`
+                : "Only team owners can enable or disable products"
+            }
             style={{
               display: "inline-flex",
               alignItems: "center",
               gap: 8,
               fontSize: 12,
               color: SURFACE.textSecondary,
-              cursor: isBusy ? "not-allowed" : "pointer",
+              cursor: !canManageBilling || isBusy ? "not-allowed" : "pointer",
+              opacity: !canManageBilling || isBusy ? 0.55 : 1,
               userSelect: "none",
             }}
           >
             <input
               type="checkbox"
               checked={enabled}
-              disabled={isBusy}
-              onChange={(e) => onToggleEnabled(e.target.checked)}
+              disabled={!canManageBilling || isBusy}
+              onChange={(e) => {
+                const nextEnabled = e.target.checked;
+                if (!nextEnabled) {
+                  setConfirmDisableOpen(true);
+                } else {
+                  onToggleEnabled(true);
+                }
+              }}
               style={{ accentColor }}
             />
             <span>{enabled ? "Enabled" : "Disabled"}</span>
@@ -610,6 +637,122 @@ export function ProductUsageCard({
           </div>
         )}
       </div>
+      {confirmDisableOpen && onToggleEnabled && (
+        <div
+          style={{
+            position: "fixed",
+            inset: 0,
+            zIndex: 1400,
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            padding: 16,
+          }}
+        >
+          <button
+            type="button"
+            aria-label="Cancel disabling product"
+            onClick={() => setConfirmDisableOpen(false)}
+            style={{
+              position: "fixed",
+              inset: 0,
+              border: "none",
+              padding: 0,
+              margin: 0,
+              backgroundColor: "rgba(0, 0, 0, 0.65)",
+              cursor: "default",
+            }}
+          />
+          <dialog
+            open
+            aria-modal="true"
+            aria-labelledby={`disable-product-title-${product}`}
+            style={{
+              position: "relative",
+              zIndex: 1,
+              width: "100%",
+              maxWidth: 420,
+              margin: 0,
+              backgroundColor: SURFACE.cardBg,
+              color: SURFACE.textPrimary,
+              border: `1px solid ${SURFACE.border}`,
+              borderRadius: 12,
+              padding: 20,
+              boxShadow: "0 16px 40px rgba(0, 0, 0, 0.55)",
+              display: "flex",
+              flexDirection: "column",
+              gap: 14,
+            }}
+          >
+            <div
+              id={`disable-product-title-${product}`}
+              style={{
+                fontSize: 16,
+                fontWeight: 600,
+                color: SURFACE.textPrimary,
+              }}
+            >
+              Disable {title}?
+            </div>
+            <div
+              style={{
+                fontSize: 13,
+                color: SURFACE.textSecondary,
+                lineHeight: 1.5,
+              }}
+            >
+              Disabling {title} will suspend product access and ingestion for this
+              workspace until re-enabled.
+            </div>
+            <div
+              style={{
+                display: "flex",
+                justifyContent: "flex-end",
+                gap: 8,
+                marginTop: 4,
+              }}
+            >
+              <button
+                type="button"
+                onClick={() => setConfirmDisableOpen(false)}
+                style={{
+                  padding: "7px 14px",
+                  borderRadius: 8,
+                  border: `1px solid ${SURFACE.border}`,
+                  background: "transparent",
+                  color: SURFACE.textPrimary,
+                  fontSize: 13,
+                  fontWeight: 500,
+                  cursor: "pointer",
+                }}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={isBusy}
+                onClick={() => {
+                  setConfirmDisableOpen(false);
+                  onToggleEnabled(false);
+                }}
+                style={{
+                  padding: "7px 14px",
+                  borderRadius: 8,
+                  border: "none",
+                  background: "#dc2626",
+                  color: "#ffffff",
+                  fontSize: 13,
+                  fontWeight: 600,
+                  cursor: isBusy ? "not-allowed" : "pointer",
+                  opacity: isBusy ? 0.6 : 1,
+                }}
+              >
+                Disable product
+              </button>
+            </div>
+          </dialog>
+        </div>
+      )}
     </div>
   );
 }

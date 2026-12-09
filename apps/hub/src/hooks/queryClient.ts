@@ -8,7 +8,7 @@ export function getQueryClient(): QueryClient {
         queries: {
           retry: false,
           staleTime: 10000,
-          refetchInterval: 10000,
+          refetchInterval: false,
         },
       },
     });

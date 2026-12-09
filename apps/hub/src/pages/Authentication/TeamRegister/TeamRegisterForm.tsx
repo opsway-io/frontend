@@ -10,6 +10,7 @@ import { useSnackbar } from "notistack";
 import { FunctionComponent, useState } from "react";
 import { useForm } from "react-hook-form";
 import { NavLink, useNavigate } from "react-router-dom";
+import * as AuthenticationAPI from "../../../api/endpoints/authentication";
 import { postNameAvailable, postTeam } from "../../../api/endpoints/teams";
 import useAuthenticationStore from "../../../hooks/authentication.store";
 import TermsNotice from "../components/TermsNotice";
@@ -55,6 +56,12 @@ const TeamRegisterForm: FunctionComponent = () => {
       setLoading(true);
 
       const team = await postTeam(data.name, data.displayName);
+
+      try {
+        await AuthenticationAPI.setActiveTeam(team.id);
+      } catch {
+        // Proceed even if active-team cookie sync fails transiently
+      }
 
       setCurrentTeamId(team.id);
 

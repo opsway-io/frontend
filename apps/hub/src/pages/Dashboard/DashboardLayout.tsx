@@ -6,9 +6,10 @@ import Container from "../../components/Container/Container";
 import DelayedVisibility from "../../components/DelayedVisibility/DelayedVisibility";
 import QuotaBanner from "../../components/QuotaBanner/QuotaBanner";
 import Sidebar from "../../components/Sidebar/Sidebar";
-import ENV from "../../env";
+import * as AuthenticationAPI from "../../api/endpoints/authentication";
 import useAuthenticationStore from "../../hooks/authentication.store";
 import { usePlatformProducts } from "../../hooks/platform.query";
+import { getQueryClient } from "../../hooks/queryClient";
 import { useCurrentTeam } from "../../hooks/team.query";
 import { useCurrentUser, useUserTeams } from "../../hooks/user.query";
 
@@ -107,16 +108,16 @@ const DashboardLayout: FunctionComponent = () => {
   const guideHref = "/info/hub";
   const homeHref = "/";
 
-  const handleSelectTeam = (teamId: number | string) => {
+  const handleSelectTeam = async (teamId: number | string) => {
     const numericId = Number(teamId);
-    authentication.setCurrentTeamID(numericId);
     // Sync shared opsway_team_id cookie across all *.opsway.eu product subdomains
-    fetch(`${ENV.API_BASE_URL || "https://api.opsway.eu"}/v1/auth/active-team`, {
-      method: "POST",
-      credentials: "include",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ teamId: numericId }),
-    }).catch(() => {});
+    try {
+      await AuthenticationAPI.setActiveTeam(numericId);
+    } catch {
+      // Proceed even if active-team cookie sync fails transiently
+    }
+    authentication.setCurrentTeamID(numericId);
+    await getQueryClient().invalidateQueries();
     navigate(homeHref, { replace: true });
   };
 
@@ -139,7 +140,9 @@ const DashboardLayout: FunctionComponent = () => {
         onSelectTeam={handleSelectTeam}
         onCreateTeam={() => navigate("/login/team/register")}
         onAccountSettings={() => navigate("/account")}
-        onLogout={() => authentication.logOut()}
+        onLogout={() => {
+          void authentication.logOut();
+        }}
         onOpenMobileMenu={() => setOpenedOnPath(location.pathname)}
         enabledApps={enabledApps}
       />

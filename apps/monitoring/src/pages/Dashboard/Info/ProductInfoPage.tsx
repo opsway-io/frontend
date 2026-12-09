@@ -684,7 +684,7 @@ curl -s -X POST "https://api.opsway.eu/v1/mcp" \\
         step: "Step 4",
         title: "Monitor Entitlements & Suite Quotas",
         description:
-          "Visit Suite Billing to review active tiers (`FREE`, `PRO`, `ENTERPRISE`) across Monitoring, Log Search, Agent Context, and Managed Agents.",
+          "Visit Hub Billing to manage independent product plans (`Free`, `Pro`, `Scale`) across Monitoring, Log Search, Agent Context, and Autonomous Agents — plus the workspace-level Enterprise Platform add-on (BYOC Data Plane, SSO/SAML, 24/7 SLA). Team members are unlimited on every plan.",
         proTip:
           "Every Opsway product can be used standalone on its Free tier or scaled together as a unified suite.",
         ctaLabel: "Suite Billing",

@@ -297,7 +297,7 @@ const UsageTab: FunctionComponent<UsageTabProps> = ({ embedded = false }) => {
     if (!usage) return [];
     const all: QuotaItem[] =
       scopedProduct === "monitoring"
-        ? [...usage.products.monitoring.quotas, usage.platform.teamSeats]
+        ? [...usage.products.monitoring.quotas]
         : scopedProduct === "pantomath"
           ? [...usage.products.pantomath.quotas]
           : scopedProduct === "log_search"
@@ -309,7 +309,6 @@ const UsageTab: FunctionComponent<UsageTabProps> = ({ embedded = false }) => {
                   ...usage.products.logSearch.quotas,
                   ...usage.products.managedAgent.quotas,
                   ...usage.products.pantomath.quotas,
-                  usage.platform.teamSeats,
                 ];
     return all.filter((q) => q.status === "warning" || q.status === "critical");
   }, [usage, scopedProduct]);
@@ -1357,8 +1356,8 @@ const UsageTab: FunctionComponent<UsageTabProps> = ({ embedded = false }) => {
               </Stack>
               <Typography level="body-xs" textColor="text.secondary">
                 {usage.overage?.eligible
-                  ? "Paid plans include a 72h / +15% grace buffer. Enable Pay-As-You-Go to stay unthrottled past quota with an optional monthly spend cap."
-                  : "Free plan includes a 24h / +10% grace buffer, then switches to zero-data-loss protection (cold log spillover, read-only Agent Context, BYO-LLM fallback). Upgrade to Pro to unlock Pay-As-You-Go overages."}
+                  ? "Pro and Scale product plans include a 72h / +15% grace buffer. Enable Pay-As-You-Go to stay unthrottled past quota with an optional monthly spend cap."
+                  : "Free plans include a 24h / +10% grace buffer, then switch to zero-data-loss protection (cold log spillover, read-only Agent Context, BYO-LLM fallback). Upgrade any product to Pro or Scale to unlock Pay-As-You-Go overages."}
               </Typography>
             </Box>
           </Stack>

@@ -1,5 +1,17 @@
-import { Alert, Box, Button, Stack, Typography } from "@mui/joy";
 import {
+  Alert,
+  Box,
+  Button,
+  Card,
+  Chip,
+  List,
+  ListItem,
+  ListItemDecorator,
+  Stack,
+  Typography,
+} from "@mui/joy";
+import {
+  BillingBillableSlug,
   BillingEntitlementTier,
   BillingProductSlug,
   ProductBillingShell,
@@ -9,7 +21,8 @@ import {
 } from "@opsway/shell";
 import { enqueueSnackbar } from "notistack";
 import { FunctionComponent, useMemo } from "react";
-import { IoOpenOutline } from "react-icons/io5";
+import { BsCheckLg } from "react-icons/bs";
+import { IoOpenOutline, IoShieldCheckmarkOutline } from "react-icons/io5";
 import type { TeamUsageResponse } from "../../../../api/endpoints/suite";
 import Placeholder from "../../../../components/Placeholder/Placeholder";
 import { usePlatformProducts } from "../../../../hooks/platform.query";
@@ -20,16 +33,13 @@ import {
 } from "../../../../hooks/suite.query";
 import {
   useBillingSummary,
-  useChangePlan,
   useCurrentTeam,
-  useGetProducts,
   useOpenCustomerPortal,
   useResumeSubscription,
   useUpsertProductAddon,
 } from "../../../../hooks/team.query";
 import { getSubdomainMode } from "../../../../routes/subdomain";
-import { FREE_PLAN, normalizePlanId, toBillingPlans } from "../billingPlans";
-import PricingCard from "../components/PricingCard";
+import { normalizePlanId } from "../billingPlans";
 import UsageTab from "./UsageTab";
 
 const PRODUCT_META: Record<
@@ -62,6 +72,24 @@ const PRODUCT_META: Record<
   },
 };
 
+const DEFAULT_ENTERPRISE_PLATFORM = {
+  product: "platform" as const,
+  tier: "ENTERPRISE" as const,
+  name: "Enterprise Platform",
+  description:
+    "Workspace-wide add-on for self-hosted BYOC Data Planes, enterprise identity, compliance, and dedicated support.",
+  price: 99,
+  currency: "eur",
+  interval: "month",
+  lookupKey: "addon_platform_enterprise",
+  features: [
+    "BYOC Data Plane (Model 2) — run product data planes in your own VPC/cluster via outbound reverse tunnel with unlimited self-hosted ingestion & repos",
+    "SSO / SAML & SCIM workspace identity management",
+    "Audit log export & up to 365-day compliance retention",
+    "Priority 24/7 support & dedicated SLA",
+  ],
+};
+
 function getProductQuotasAndStats(
   product: BillingProductSlug,
   usage?: TeamUsageResponse,
@@ -71,10 +99,7 @@ function getProductQuotasAndStats(
   switch (product) {
     case "monitoring":
       return {
-        quotas: [
-          ...usage.products.monitoring.quotas,
-          usage.platform.teamSeats,
-        ],
+        quotas: usage.products.monitoring.quotas,
         stats: [
           { label: "Probe Executions", value: usage.products.monitoring.probeExecutions },
           { label: "Active Heartbeats", value: usage.products.monitoring.activeHeartbeats },
@@ -148,13 +173,11 @@ const BillingTab: FunctionComponent = () => {
         : null;
 
   const { data: team, isPending: isLoadingTeam } = useCurrentTeam();
-  const { data: productsData, isPending: isLoadingProducts } = useGetProducts();
   const { data: billingSummary } = useBillingSummary();
   const { data: entitlementsData } = useEntitlements();
   const { data: usageData } = useTeamUsage("current_cycle");
   const { data: platformProducts } = usePlatformProducts();
 
-  const changePlan = useChangePlan();
   const customerPortal = useOpenCustomerPortal();
   const upsertAddon = useUpsertProductAddon();
   const resumeSub = useResumeSubscription();
@@ -173,56 +196,41 @@ const BillingTab: FunctionComponent = () => {
     return map;
   }, [usageData?.enforcement]);
 
-  if (isLoadingTeam || isLoadingProducts) return <Placeholder />;
+  if (isLoadingTeam) return <Placeholder />;
 
   const isProductVisible = (product: BillingProductSlug) =>
     platformProducts?.products?.[product] !== false;
 
-  const plans = toBillingPlans(productsData?.products);
   const currentPlanId = normalizePlanId(
     billingSummary?.paymentPlan ?? team?.paymentPlan,
   );
-  const hasPaidPlan = currentPlanId !== FREE_PLAN.id;
   const canManageBilling = billingSummary?.canManageBilling ?? true;
   const subscription = billingSummary?.subscription ?? null;
   const entitlements =
     billingSummary?.entitlements ?? entitlementsData?.entitlements ?? [];
-  const getEnt = (product: BillingProductSlug) =>
+  const getEnt = (product: BillingBillableSlug) =>
     entitlements.find((e) => e.product === product);
   const getAddonCatalog = (product: BillingProductSlug) =>
     billingSummary?.catalog?.addons?.find((a) => a.product === product);
 
+  const enterprisePlatform =
+    billingSummary?.catalog?.enterprisePlatform ?? DEFAULT_ENTERPRISE_PLATFORM;
+  const enterprisePlatformActive =
+    billingSummary?.enterprisePlatformEnabled ??
+    (getEnt("platform")?.tier === "ENTERPRISE" && getEnt("platform")?.enabled === true);
+
+  const hasActiveSubscription =
+    billingSummary?.hasActiveSubscription ??
+    (Boolean(subscription?.stripeSubscriptionId) ||
+      entitlements.some((e) => e.tier !== "FREE") ||
+      enterprisePlatformActive ||
+      currentPlanId !== "FREE");
+
   const isMutating =
-    changePlan.isPending ||
     customerPortal.isPending ||
     upsertAddon.isPending ||
     resumeSub.isPending ||
     updateEntitlement.isPending;
-
-  const selectPlan = (planId: string) => {
-    changePlan.mutate(
-      { plan: planId, returnUrl },
-      {
-        onSuccess: (checkoutUrl) => {
-          if (checkoutUrl) {
-            window.location.assign(checkoutUrl);
-            return;
-          }
-          enqueueSnackbar(
-            planId === FREE_PLAN.id
-              ? "Subscription scheduled to cancel at end of billing period"
-              : "Successfully updated subscription",
-            { variant: "success" },
-          );
-        },
-        onError: (error) => {
-          enqueueSnackbar(error.message || "Failed to process plan change", {
-            variant: "error",
-          });
-        },
-      },
-    );
-  };
 
   const openCustomerPortal = () => {
     customerPortal.mutate(returnUrl, {
@@ -250,8 +258,8 @@ const BillingTab: FunctionComponent = () => {
     });
   };
 
-  const handleSelectAddon = (
-    product: BillingProductSlug,
+  const handleSelectPlan = (
+    product: BillingBillableSlug,
     tier: BillingEntitlementTier,
   ) => {
     upsertAddon.mutate(
@@ -262,15 +270,19 @@ const BillingTab: FunctionComponent = () => {
             window.location.assign(res.checkoutUrl);
             return;
           }
+          const label =
+            product === "platform"
+              ? enterprisePlatform.name
+              : PRODUCT_META[product].title;
           enqueueSnackbar(
             tier === "FREE"
-              ? "Product add-on removed"
-              : `Updated ${PRODUCT_META[product].title} to ${tier}`,
+              ? `${label} downgraded to Free`
+              : `Updated ${label} to ${tier === "SCALE" ? "Scale" : tier === "PRO" ? "Pro" : "Enterprise"}`,
             { variant: "success" },
           );
         },
         onError: (error) => {
-          enqueueSnackbar(error.message || "Failed to update product add-on", {
+          enqueueSnackbar(error.message || "Failed to update product plan", {
             variant: "error",
           });
         },
@@ -299,7 +311,6 @@ const BillingTab: FunctionComponent = () => {
   };
 
   // Product-scoped billing view on standalone product subdomains
-  // (monitoring.opsway.eu, agent-context.opsway.eu / pantomath.opsway.eu)
   if (scopedProduct) {
     const meta = PRODUCT_META[scopedProduct];
     const { quotas, stats } = getProductQuotasAndStats(scopedProduct, usageData);
@@ -322,7 +333,7 @@ const BillingTab: FunctionComponent = () => {
           hubBillingUrl="https://my.opsway.eu/billing"
           hubUsageUrl="https://my.opsway.eu/billing"
           onToggleEnabled={(enabled) => handleToggleProduct(scopedProduct, enabled)}
-          onSelectAddonTier={(tier) => handleSelectAddon(scopedProduct, tier)}
+          onSelectAddonTier={(tier) => handleSelectPlan(scopedProduct, tier)}
           onOpenCustomerPortal={openCustomerPortal}
           onResumeSubscription={handleResumeSubscription}
         />
@@ -331,12 +342,12 @@ const BillingTab: FunctionComponent = () => {
     );
   }
 
-  // Main Opsway Hub (my.opsway.eu / local): full cross-product Suite billing view
+  // Main Opsway Hub (my.opsway.eu): product-first billing + Enterprise Platform add-on
   const isCanceling = Boolean(subscription?.cancelAtPeriodEnd);
   const isPastDue = subscription?.status === "past_due";
 
   return (
-    <Stack spacing={2.5}>
+    <Stack spacing={3}>
       {isPastDue && (
         <Alert
           color="danger"
@@ -376,7 +387,7 @@ const BillingTab: FunctionComponent = () => {
 
       {!canManageBilling && (
         <Alert color="neutral" variant="soft">
-          Only team owners can change subscriptions or manage payment methods.
+          Only team owners can change product subscriptions or manage payment methods.
         </Alert>
       )}
 
@@ -387,13 +398,18 @@ const BillingTab: FunctionComponent = () => {
         gap={2}
       >
         <Box>
-          <Typography level="title-lg">Opsway Suite Subscription</Typography>
-          <Typography level="body-sm" textColor="text.secondary">
-            Choose a base Suite plan across all Opsway products, or scale individual products below with modular add-ons.
+          <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap">
+            <Typography level="title-lg">Product Subscriptions &amp; Billing</Typography>
+            <Chip size="sm" variant="soft" color="success">
+              Unlimited team members
+            </Chip>
+          </Stack>
+          <Typography level="body-sm" textColor="text.secondary" sx={{ mt: 0.5 }}>
+            Pay only for the Opsway products you use. Each product starts on its Free tier and scales independently (Free · Pro · Scale) on one unified invoice.
           </Typography>
         </Box>
         <Stack direction="row" spacing={1} flexWrap="wrap">
-          {hasPaidPlan && (
+          {hasActiveSubscription && (
             <Button
               variant="outlined"
               color="neutral"
@@ -408,71 +424,145 @@ const BillingTab: FunctionComponent = () => {
         </Stack>
       </Stack>
 
+      {/* Isolated Per-Product Subscriptions & Live Quotas */}
       <Box
         sx={{
           display: "grid",
           gap: 2,
-          gridTemplateColumns: "repeat(auto-fill, minmax(260px, 1fr))",
-          alignItems: "stretch",
+          gridTemplateColumns: { xs: "1fr", lg: "repeat(2, 1fr)" },
         }}
       >
-        {plans.map((plan) => (
-          <PricingCard
-            key={plan.id}
-            plan={plan}
-            selected={currentPlanId === plan.id}
-            isLoading={
-              changePlan.isPending &&
-              (typeof changePlan.variables === "string"
-                ? changePlan.variables === plan.id
-                : changePlan.variables?.plan === plan.id)
-            }
-            disabled={!canManageBilling || changePlan.isPending}
-            onSelect={() => selectPlan(plan.id)}
-          />
-        ))}
+        {ALL_PRODUCTS.filter(isProductVisible).map((product) => {
+          const meta = PRODUCT_META[product];
+          const { quotas, stats } = getProductQuotasAndStats(product, usageData);
+          return (
+            <ProductUsageCard
+              key={product}
+              product={product}
+              title={meta.title}
+              description={meta.description}
+              accentColor={meta.accentColor}
+              entitlement={getEnt(product)}
+              quotas={quotas}
+              stats={stats}
+              enforcement={enforcementByProduct[product]}
+              addonCatalog={getAddonCatalog(product)}
+              canManageBilling={canManageBilling}
+              isBusy={isMutating}
+              onToggleEnabled={(enabled) => handleToggleProduct(product, enabled)}
+              onSelectAddonTier={(tier) => handleSelectPlan(product, tier)}
+            />
+          );
+        })}
       </Box>
 
-      {/* Modular Product Suite Overview (Hub-only cross-product view) */}
-      <Box sx={{ pt: 2 }}>
-        <Typography level="title-md" mb={0.5}>
-          Opsway Modular Product Suite — Live Usage, Quotas &amp; Add-ons
-        </Typography>
-        <Typography level="body-xs" textColor="text.tertiary" mb={2}>
-          Every Opsway product works standalone on its Free tier, inherits your base Suite plan, or scales independently with a modular add-on.
-        </Typography>
+      {/* Workspace-Level Enterprise Platform Add-on */}
+      <Card
+        variant="outlined"
+        sx={{
+          p: { xs: 2.5, md: 3 },
+          bgcolor: "background.surface",
+          borderColor: enterprisePlatformActive ? "primary.500" : "divider",
+          gap: 2,
+        }}
+      >
+        <Stack
+          direction={{ xs: "column", md: "row" }}
+          justifyContent="space-between"
+          alignItems={{ xs: "flex-start", md: "center" }}
+          gap={2}
+        >
+          <Stack direction="row" spacing={1.5} alignItems="flex-start">
+            <Box
+              sx={{
+                p: 1,
+                borderRadius: "sm",
+                bgcolor: "rgba(107, 160, 194, 0.16)",
+                color: "primary.300",
+                mt: 0.25,
+              }}
+            >
+              <IoShieldCheckmarkOutline size={22} />
+            </Box>
+            <Box>
+              <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap">
+                <Typography level="title-md">{enterprisePlatform.name}</Typography>
+                <Chip size="sm" variant="soft" color="neutral">
+                  Workspace Add-on
+                </Chip>
+                {enterprisePlatformActive && (
+                  <Chip size="sm" variant="soft" color="success">
+                    Active
+                  </Chip>
+                )}
+              </Stack>
+              <Typography level="body-sm" textColor="text.secondary" sx={{ mt: 0.5 }}>
+                {enterprisePlatform.description}
+              </Typography>
+            </Box>
+          </Stack>
 
-        <Box
+          <Stack
+            direction={{ xs: "row", md: "column" }}
+            alignItems={{ xs: "center", md: "flex-end" }}
+            spacing={1}
+            sx={{ flexShrink: 0 }}
+          >
+            <Stack direction="row" alignItems="baseline" spacing={0.5}>
+              <Typography level="h3" fontWeight={700}>
+                €{enterprisePlatform.price}
+              </Typography>
+              <Typography level="body-xs" textColor="text.tertiary">
+                / {enterprisePlatform.interval}
+              </Typography>
+            </Stack>
+            {enterprisePlatformActive ? (
+              <Button
+                size="sm"
+                variant="outlined"
+                color="neutral"
+                disabled={!canManageBilling || isMutating}
+                onClick={() => handleSelectPlan("platform", "FREE")}
+              >
+                Remove Add-on
+              </Button>
+            ) : (
+              <Button
+                size="sm"
+                variant="solid"
+                color="primary"
+                disabled={!canManageBilling || isMutating}
+                onClick={() => handleSelectPlan("platform", "ENTERPRISE")}
+              >
+                Add Enterprise Platform
+              </Button>
+            )}
+          </Stack>
+        </Stack>
+
+        <List
+          size="sm"
           sx={{
             display: "grid",
-            gap: 2,
-            gridTemplateColumns: { xs: "1fr", lg: "repeat(2, 1fr)" },
+            gridTemplateColumns: { xs: "1fr", md: "repeat(2, 1fr)" },
+            gap: 0.75,
+            "--ListItem-paddingX": "0px",
+            "--ListItemDecorator-size": "24px",
           }}
         >
-          {ALL_PRODUCTS.filter(isProductVisible).map((product) => {
-            const meta = PRODUCT_META[product];
-            const { quotas, stats } = getProductQuotasAndStats(product, usageData);
-            return (
-              <ProductUsageCard
-                key={product}
-                product={product}
-                title={meta.title}
-                description={meta.description}
-                accentColor={meta.accentColor}
-                entitlement={getEnt(product)}
-                quotas={quotas}
-                stats={stats}
-                enforcement={enforcementByProduct[product]}
-                addonCatalog={getAddonCatalog(product)}
-                canManageBilling={canManageBilling}
-                isBusy={isMutating}
-                onToggleEnabled={(enabled) => handleToggleProduct(product, enabled)}
-                onSelectAddonTier={(tier) => handleSelectAddon(product, tier)}
-              />
-            );
-          })}
-        </Box>
-      </Box>
+          {enterprisePlatform.features.map((feature) => (
+            <ListItem key={feature}>
+              <ListItemDecorator sx={{ color: "primary.400" }}>
+                <BsCheckLg />
+              </ListItemDecorator>
+              <Typography level="body-xs" textColor="text.secondary">
+                {feature}
+              </Typography>
+            </ListItem>
+          ))}
+        </List>
+      </Card>
+
       {/* Unified Platform Analytics, Trends, Top Consumers & Overage Protection */}
       <Box sx={{ pt: 1 }}>
         <UsageTab embedded />

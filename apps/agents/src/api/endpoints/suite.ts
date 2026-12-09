@@ -4,7 +4,7 @@ export interface TeamEntitlement {
   id: number;
   teamId: number;
   product: "monitoring" | "log_search" | "pantomath" | "managed_agent";
-  tier: "FREE" | "PRO" | "ENTERPRISE";
+  tier: "FREE" | "PRO" | "SCALE" | "ENTERPRISE";
   enabled: boolean;
   monthlyQuota: number;
   currentUsage: number;
@@ -367,7 +367,7 @@ export interface QuotaItem {
 }
 
 export interface MonitoringUsage {
-  tier: "FREE" | "PRO" | "ENTERPRISE";
+  tier: "FREE" | "PRO" | "SCALE" | "ENTERPRISE";
   enabled: boolean;
   quotas: QuotaItem[];
   probeExecutions: number;
@@ -380,7 +380,7 @@ export interface MonitoringUsage {
 }
 
 export interface LogSearchUsage {
-  tier: "FREE" | "PRO" | "ENTERPRISE";
+  tier: "FREE" | "PRO" | "SCALE" | "ENTERPRISE";
   enabled: boolean;
   quotas: QuotaItem[];
   eventsIngested: number;
@@ -393,7 +393,7 @@ export interface LogSearchUsage {
 }
 
 export interface LogSettings {
-  tier: "FREE" | "PRO" | "ENTERPRISE";
+  tier: "FREE" | "PRO" | "SCALE" | "ENTERPRISE";
   retentionDays: number;
   maxRetentionDays: number;
   coldRetentionDays: number;
@@ -422,7 +422,7 @@ export interface ProductRetentionPolicy {
   maxRetentionDays: number;
   coldRetentionDays?: number;
   maxColdRetentionDays?: number;
-  tier: "FREE" | "PRO" | "ENTERPRISE";
+  tier: "FREE" | "PRO" | "SCALE" | "ENTERPRISE";
 }
 
 export interface TeamRetentionSettings {
@@ -452,7 +452,7 @@ export async function updateRetentionSettings(
 }
 
 export interface ManagedAgentUsage {
-  tier: "FREE" | "PRO" | "ENTERPRISE";
+  tier: "FREE" | "PRO" | "SCALE" | "ENTERPRISE";
   enabled: boolean;
   quotas: QuotaItem[];
   managedRuns: number;
@@ -468,7 +468,7 @@ export interface ManagedAgentUsage {
 }
 
 export interface PantomathUsage {
-  tier: "FREE" | "PRO" | "ENTERPRISE";
+  tier: "FREE" | "PRO" | "SCALE" | "ENTERPRISE";
   enabled: boolean;
   quotas: QuotaItem[];
   linkedRepositories: number;

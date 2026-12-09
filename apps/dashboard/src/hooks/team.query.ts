@@ -178,8 +178,8 @@ export const useUpsertProductAddon = () => {
       tier,
       returnUrl,
     }: {
-      product: "monitoring" | "log_search" | "pantomath" | "managed_agent";
-      tier: "FREE" | "PRO" | "ENTERPRISE";
+      product: TeamsAPI.BillableProduct;
+      tier: TeamsAPI.BillingTier;
       returnUrl?: string;
     }) => {
       if (!currentTeamId) {

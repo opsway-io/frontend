@@ -241,13 +241,23 @@ export async function postCustomerPortal(
   return response.data;
 }
 
+export type BillingTier = "FREE" | "PRO" | "SCALE" | "ENTERPRISE";
+export type BillableProduct =
+  | "monitoring"
+  | "log_search"
+  | "pantomath"
+  | "managed_agent"
+  | "platform";
+
 export interface IBillingSummaryResponse {
   teamId: number;
-  paymentPlan: "FREE" | "PRO" | "ENTERPRISE";
+  paymentPlan: BillingTier;
   canManageBilling: boolean;
+  hasActiveSubscription?: boolean;
+  enterprisePlatformEnabled?: boolean;
   subscription?: {
     stripeSubscriptionId?: string;
-    baseTier: "FREE" | "PRO" | "ENTERPRISE";
+    baseTier: BillingTier;
     status: string;
     currentPeriodStart?: string;
     currentPeriodEnd?: string;
@@ -256,9 +266,9 @@ export interface IBillingSummaryResponse {
   entitlements: {
     id: number;
     teamId: number;
-    product: "monitoring" | "log_search" | "pantomath" | "managed_agent";
-    tier: "FREE" | "PRO" | "ENTERPRISE";
-    source?: "SUITE" | "ADDON";
+    product: BillableProduct;
+    tier: BillingTier;
+    source?: "PRODUCT" | "SUITE" | "ADDON";
     enabled: boolean;
     monthlyQuota: number;
     currentUsage: number;
@@ -266,8 +276,9 @@ export interface IBillingSummaryResponse {
   }[];
   catalog: {
     currency: string;
+    unlimitedSeats?: boolean;
     plans: {
-      id: "FREE" | "PRO" | "ENTERPRISE";
+      id: BillingTier;
       name: string;
       description: string;
       price: number;
@@ -283,15 +294,29 @@ export interface IBillingSummaryResponse {
       description: string;
       subdomain: string;
       tiers: {
-        tier: "FREE" | "PRO" | "ENTERPRISE";
+        tier: BillingTier;
         name: string;
         price: number;
         currency: string;
         lookupKey: string;
         monthlyQuota: number;
         quotaUnit: string;
+        summary?: string;
+        overageRate?: string;
+        features?: string[];
       }[];
     }[];
+    enterprisePlatform?: {
+      product: "platform";
+      tier: "ENTERPRISE";
+      name: string;
+      description: string;
+      price: number;
+      currency: string;
+      interval: string;
+      lookupKey: string;
+      features: string[];
+    } | null;
   };
 }
 
@@ -306,8 +331,8 @@ export async function getBillingSummary(
 
 export async function postProductAddon(
   teamId: string | number,
-  product: "monitoring" | "log_search" | "pantomath" | "managed_agent",
-  tier: "FREE" | "PRO" | "ENTERPRISE",
+  product: BillableProduct,
+  tier: BillingTier,
   returnUrl?: string,
 ): Promise<{ checkoutUrl?: string }> {
   const response = await client.post<{ checkoutUrl?: string }>(

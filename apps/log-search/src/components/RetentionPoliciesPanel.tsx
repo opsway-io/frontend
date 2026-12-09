@@ -11,7 +11,7 @@ import {
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || "";
 
 export interface LogSettingsPayload {
-  tier: "FREE" | "PRO" | "ENTERPRISE";
+  tier: "FREE" | "PRO" | "SCALE" | "ENTERPRISE";
   retentionDays: number;
   maxRetentionDays: number;
   coldRetentionDays: number;

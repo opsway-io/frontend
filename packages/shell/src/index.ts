@@ -4,11 +4,13 @@ export { getAppMeta, SUITE_APPS } from "./apps";
 export type { OpswayAppId, SuiteAppMeta } from "./apps";
 export { ProductBillingShell, ProductUsageCard } from "./ProductUsagePanel";
 export type {
+  BillingBillableSlug,
   BillingEntitlementTier,
   BillingProductSlug,
   ProductBillingShellProps,
   ProductUsageCardProps,
   ShellCatalogAddonTier,
+  ShellCatalogEnterprisePlatform,
   ShellCatalogProductAddon,
   ShellEnforcementSummary,
   ShellQuotaItem,

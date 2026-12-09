@@ -12,14 +12,14 @@ export interface BillingPlan {
 export const FREE_PLAN: BillingPlan = {
   id: "FREE",
   title: "Free",
-  description: "For small teams & standalone product trials",
+  description: "Standalone product free tiers with unlimited team members",
   price: "€0",
   features: [
-    "Up to 3 team members",
+    "Unlimited team members",
     "5 monitors & 1 status page",
     "1 GB / month Log Search",
     "3 Managed AI investigations / mo",
-    "1 Agent Context repository",
+    "1 Agent Context project (3 repos)",
   ],
 };
 

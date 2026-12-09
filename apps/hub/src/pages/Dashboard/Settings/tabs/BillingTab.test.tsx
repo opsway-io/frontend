@@ -175,12 +175,14 @@ vi.mock("../../../../hooks/team.query", () => ({
       canManageBilling: true,
       subscription: { baseTier: "PRO", status: "active", cancelAtPeriodEnd: false },
       entitlements: [
-        { id: 1, teamId: 1, product: "monitoring", tier: "PRO", source: "SUITE", enabled: true, monthlyQuota: 50, currentUsage: 4 },
-        { id: 2, teamId: 1, product: "log_search", tier: "PRO", source: "SUITE", enabled: true, monthlyQuota: 50, currentUsage: 2 },
-        { id: 3, teamId: 1, product: "pantomath", tier: "PRO", source: "SUITE", enabled: true, monthlyQuota: 5, currentUsage: 1 },
-        { id: 4, teamId: 1, product: "managed_agent", tier: "PRO", source: "SUITE", enabled: true, monthlyQuota: 30, currentUsage: 5 },
+        { id: 1, teamId: 1, product: "monitoring", tier: "PRO", source: "ADDON", enabled: true, monthlyQuota: 50, currentUsage: 4 },
+        { id: 2, teamId: 1, product: "log_search", tier: "PRO", source: "ADDON", enabled: true, monthlyQuota: 50, currentUsage: 2 },
+        { id: 3, teamId: 1, product: "pantomath", tier: "PRO", source: "ADDON", enabled: true, monthlyQuota: 5, currentUsage: 1 },
+        { id: 4, teamId: 1, product: "managed_agent", tier: "PRO", source: "ADDON", enabled: true, monthlyQuota: 30, currentUsage: 5 },
       ],
-      catalog: { currency: "eur", plans: [], addons: [] },
+      hasActiveSubscription: true,
+      enterprisePlatformEnabled: false,
+      catalog: { currency: "eur", unlimitedSeats: true, plans: [], addons: [] },
     },
   }),
   useChangePlan: () => ({ mutate: vi.fn(), isPending: false, variables: undefined }),
@@ -201,45 +203,8 @@ afterEach(() => {
   setHostname(originalHostname);
 });
 
-describe("BillingTab subdomain scoping", () => {
-  it("shows only Monitoring billing plans, usage, and Hub link on monitoring.opsway.eu", () => {
-    setHostname("monitoring.opsway.eu");
-    render(
-      <MemoryRouter>
-        <BillingTab />
-      </MemoryRouter>,
-    );
-
-    expect(screen.getByText(/Opsway Monitoring Plan & Quotas/i)).toBeTruthy();
-    expect(screen.getByText("Monitoring Pro")).toBeTruthy();
-    expect(screen.getByText("Monitoring Enterprise")).toBeTruthy();
-    expect(screen.getByText("Active Monitors")).toBeTruthy();
-    expect(screen.getByText(/All Product Billings in Hub/i)).toBeTruthy();
-    expect(screen.queryByText("Monthly Log Ingestion")).toBeNull();
-    expect(screen.queryByText("Log Search Custom Retention Window")).toBeNull();
-    expect(screen.queryByText("Log Search Pro")).toBeNull();
-    expect(screen.queryByText("Indexed Repositories")).toBeNull();
-    expect(screen.queryByText("Managed AI Runs")).toBeNull();
-  });
-
-  it("shows only Agent Context billing plans, usage, and Hub link on agent-context.opsway.eu", () => {
-    setHostname("agent-context.opsway.eu");
-    render(
-      <MemoryRouter>
-        <BillingTab />
-      </MemoryRouter>,
-    );
-
-    expect(screen.getByText(/Agent Context Plan & Quotas/i)).toBeTruthy();
-    expect(screen.getByText("Agent Context Pro")).toBeTruthy();
-    expect(screen.getByText("Agent Context Enterprise")).toBeTruthy();
-    expect(screen.getByText("Indexed Repositories")).toBeTruthy();
-    expect(screen.queryByText("Active Monitors")).toBeNull();
-    expect(screen.queryByText("Monitoring Pro")).toBeNull();
-    expect(screen.queryByText("Monthly Log Ingestion")).toBeNull();
-  });
-
-  it("shows the full 4-product Opsway Suite billing overview on my.opsway.eu", () => {
+describe("Hub BillingTab product-first billing", () => {
+  it("shows the 4 isolated product plans, unlimited seats, Enterprise Platform add-on, and no Suite cards", () => {
     setHostname("my.opsway.eu");
     render(
       <MemoryRouter>
@@ -247,7 +212,14 @@ describe("BillingTab subdomain scoping", () => {
       </MemoryRouter>,
     );
 
-    expect(screen.getByText(/Opsway Suite Subscription/i)).toBeTruthy();
+    expect(screen.getByText(/Product Subscriptions & Billing/i)).toBeTruthy();
+    expect(screen.getByText(/Unlimited team members/i)).toBeTruthy();
+    expect(screen.getByText("Enterprise Platform")).toBeTruthy();
+    expect(screen.getByText(/Add Enterprise Platform/i)).toBeTruthy();
+    expect(screen.getByText(/Manage subscription \(billing portal\)/i)).toBeTruthy();
+    expect(screen.queryByText(/Opsway Suite Subscription/i)).toBeNull();
+
+    // All 4 products render their own quotas independently
     expect(screen.getByText("Active Monitors")).toBeTruthy();
     expect(screen.getByText("Monthly Log Ingestion")).toBeTruthy();
     expect(screen.getByText("Log Search Custom Retention Window")).toBeTruthy();

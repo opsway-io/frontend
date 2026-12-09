@@ -8,7 +8,9 @@ export type BillingProductSlug =
   | "pantomath"
   | "managed_agent";
 
-export type BillingEntitlementTier = "FREE" | "PRO" | "ENTERPRISE";
+export type BillingBillableSlug = BillingProductSlug | "platform";
+
+export type BillingEntitlementTier = "FREE" | "PRO" | "SCALE" | "ENTERPRISE";
 
 export interface ShellQuotaItem {
   key: string;
@@ -37,9 +39,9 @@ export interface ShellEnforcementSummary {
 export interface ShellTeamEntitlement {
   id: number;
   teamId: number;
-  product: BillingProductSlug;
+  product: BillingBillableSlug;
   tier: BillingEntitlementTier;
-  source?: "SUITE" | "ADDON";
+  source?: "PRODUCT" | "SUITE" | "ADDON";
   enabled: boolean;
   monthlyQuota: number;
   currentUsage: number;
@@ -63,6 +65,9 @@ export interface ShellCatalogAddonTier {
   lookupKey: string;
   monthlyQuota: number;
   quotaUnit: string;
+  summary?: string;
+  overageRate?: string;
+  features?: string[];
 }
 
 export interface ShellCatalogProductAddon {
@@ -71,6 +76,18 @@ export interface ShellCatalogProductAddon {
   description: string;
   subdomain: string;
   tiers: ShellCatalogAddonTier[];
+}
+
+export interface ShellCatalogEnterprisePlatform {
+  product: "platform";
+  tier: "ENTERPRISE";
+  name: string;
+  description: string;
+  price: number;
+  currency: string;
+  interval: string;
+  lookupKey: string;
+  features: string[];
 }
 
 export interface ShellStatItem {
@@ -221,37 +238,52 @@ function enforcementBadge(e?: ShellEnforcementSummary): {
   }
 }
 
+function normalizeProductTier(t?: BillingEntitlementTier): "FREE" | "PRO" | "SCALE" {
+  if (t === "SCALE" || t === "ENTERPRISE") return "SCALE";
+  if (t === "PRO") return "PRO";
+  return "FREE";
+}
+
+function tierLabel(t: BillingEntitlementTier): string {
+  const norm = normalizeProductTier(t);
+  if (norm === "SCALE") return "Scale";
+  if (norm === "PRO") return "Pro";
+  return "Free";
+}
+
 function tierRank(t: BillingEntitlementTier): number {
-  return t === "ENTERPRISE" ? 2 : t === "PRO" ? 1 : 0;
+  const norm = normalizeProductTier(t);
+  return norm === "SCALE" ? 2 : norm === "PRO" ? 1 : 0;
 }
 
 interface ProductPlanCardDef {
-  tier: BillingEntitlementTier;
+  tier: "FREE" | "PRO" | "SCALE";
   name: string;
   price: number;
   summary: string;
+  overageRate?: string;
 }
 
 const DEFAULT_PRODUCT_PLANS: Record<BillingProductSlug, ProductPlanCardDef[]> = {
   monitoring: [
-    { tier: "FREE", name: "Free", price: 0, summary: "5 monitors · 1 status page · 60s checks" },
-    { tier: "PRO", name: "Monitoring Pro", price: 9, summary: "50 monitors · 5 status pages · 30s checks" },
-    { tier: "ENTERPRISE", name: "Monitoring Enterprise", price: 39, summary: "Unlimited monitors & status pages · 10s checks" },
+    { tier: "FREE", name: "Free", price: 0, summary: "5 monitors · 1 status page · 60s checks · 7d retention" },
+    { tier: "PRO", name: "Monitoring Pro", price: 9, summary: "50 monitors · 5 status pages · 30s checks · 30d retention", overageRate: "€1.00 / extra monitor" },
+    { tier: "SCALE", name: "Monitoring Scale", price: 39, summary: "250 monitors · 25 status pages · 10s checks · 90d–365d retention", overageRate: "€1.00 / extra monitor" },
   ],
   log_search: [
-    { tier: "FREE", name: "Free", price: 0, summary: "1 GB / month log ingestion · SQL & semantic search" },
-    { tier: "PRO", name: "Log Search Pro", price: 12, summary: "50 GB / month ingestion · pay-as-you-go overage" },
-    { tier: "ENTERPRISE", name: "Log Search Enterprise", price: 49, summary: "Unlimited ingestion · custom retention" },
+    { tier: "FREE", name: "Free", price: 0, summary: "1 GB / month · 7d hot / 14d cold retention" },
+    { tier: "PRO", name: "Log Search Pro", price: 12, summary: "50 GB / month · 30d retention · PAYG overage", overageRate: "€0.50 / extra GB" },
+    { tier: "SCALE", name: "Log Search Scale", price: 49, summary: "500 GB / month · 90d–365d retention · unlimited on BYOC", overageRate: "€0.50 / extra GB" },
   ],
   pantomath: [
-    { tier: "FREE", name: "Free", price: 0, summary: "1 indexed repository · 25k vector chunks" },
-    { tier: "PRO", name: "Agent Context Pro", price: 12, summary: "5 indexed repositories · 250k vector chunks" },
-    { tier: "ENTERPRISE", name: "Agent Context Enterprise", price: 49, summary: "Unlimited repositories & GraphRAG chunks" },
+    { tier: "FREE", name: "Free", price: 0, summary: "1 project · 3 repos · 25k vector chunks" },
+    { tier: "PRO", name: "Agent Context Pro", price: 12, summary: "5 projects · 25 repos · 250k vector chunks", overageRate: "€10/project · €2/repo" },
+    { tier: "SCALE", name: "Agent Context Scale", price: 49, summary: "25 projects · 150 repos · 2M chunks · unlimited on BYOC", overageRate: "€10/project · €2/repo" },
   ],
   managed_agent: [
-    { tier: "FREE", name: "Free", price: 0, summary: "3 Managed AI runs / mo · Unlimited BYOA" },
-    { tier: "PRO", name: "Autonomous Agents Pro", price: 15, summary: "30 Managed AI runs / mo · 1-click remediation" },
-    { tier: "ENTERPRISE", name: "Autonomous Agents Enterprise", price: 59, summary: "500 Managed AI runs / mo · Auto-remediation" },
+    { tier: "FREE", name: "Free", price: 0, summary: "3 AI runs / mo · 100k tokens · Unlimited BYOA & MCP" },
+    { tier: "PRO", name: "Autonomous Agents Pro", price: 15, summary: "30 AI runs / mo · 2M tokens · 1-click remediation", overageRate: "€0.25/run · €5/1M tokens" },
+    { tier: "SCALE", name: "Autonomous Agents Scale", price: 59, summary: "250 AI runs / mo · 20M tokens · Auto-remediation", overageRate: "€0.25/run · €5/1M tokens" },
   ],
 };
 
@@ -262,21 +294,26 @@ function buildProductPlans(
   const defaults = DEFAULT_PRODUCT_PLANS[product];
   if (!addonCatalog?.tiers?.length) return defaults;
   return defaults.map((def) => {
-    const match = addonCatalog.tiers.find((t) => t.tier === def.tier);
+    const match = addonCatalog.tiers.find(
+      (t) => normalizeProductTier(t.tier) === def.tier,
+    );
     if (!match) return def;
     return {
       ...def,
       name: match.name || def.name,
       price: match.price,
+      summary: match.summary || def.summary,
+      overageRate: match.overageRate || def.overageRate,
     };
   });
 }
 
 /**
- * Framework-agnostic product usage, quota & add-on card shared across all
- * Opsway product sites (Vite/MUI Joy dashboard and Next.js/MUI Material log-search).
+ * Framework-agnostic product usage, quota & plan card shared across all
+ * Opsway product sites and Opsway Hub.
  */
 export function ProductUsageCard({
+  product,
   title,
   description,
   accentColor = "#6ba0c2",
@@ -290,15 +327,13 @@ export function ProductUsageCard({
   onToggleEnabled,
   onSelectAddonTier,
 }: ProductUsageCardProps) {
-  const tier = entitlement?.tier ?? "FREE";
-  const source = entitlement?.source ?? "SUITE";
+  const tier = normalizeProductTier(entitlement?.tier);
   const enabled = entitlement?.enabled ?? true;
   const resetDate = formatDateShort(entitlement?.usageResetAt);
   const badge = enforcementBadge(enforcement);
 
-  const availableUpgrades = (addonCatalog?.tiers ?? []).filter(
-    (t) => tierRank(t.tier) > tierRank(tier),
-  );
+  const plans = buildProductPlans(product, addonCatalog);
+  const otherPlans = plans.filter((p) => p.tier !== tier);
 
   return (
     <div
@@ -344,13 +379,20 @@ export function ProductUsageCard({
                 padding: "2px 8px",
                 borderRadius: 999,
                 background:
-                  source === "ADDON"
+                  tier === "SCALE"
                     ? "rgba(168, 113, 183, 0.2)"
-                    : "rgba(107, 160, 194, 0.18)",
-                color: source === "ADDON" ? "#d8b4fe" : "#93c5fd",
+                    : tier === "PRO"
+                      ? "rgba(107, 160, 194, 0.2)"
+                      : "rgba(148, 163, 184, 0.16)",
+                color:
+                  tier === "SCALE"
+                    ? "#d8b4fe"
+                    : tier === "PRO"
+                      ? "#93c5fd"
+                      : "#cbd5e1",
               }}
             >
-              {tier} • {source === "ADDON" ? "Add-on" : "Suite"}
+              {tierLabel(tier)}
             </span>
             {badge && (
               <span
@@ -534,57 +576,37 @@ export function ProductUsageCard({
 
         {onSelectAddonTier && (
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-            {availableUpgrades.map((up) => (
-              <button
-                key={up.tier}
-                type="button"
-                disabled={!canManageBilling || isBusy}
-                title={
-                  canManageBilling
-                    ? `Add ${up.name} (€${up.price}/mo)`
-                    : "Only team owners can change billing plans"
-                }
-                onClick={() => onSelectAddonTier(up.tier)}
-                style={{
-                  padding: "6px 12px",
-                  borderRadius: 8,
-                  border: `1px solid ${accentColor}`,
-                  background: "rgba(255, 255, 255, 0.04)",
-                  color: SURFACE.textPrimary,
-                  fontSize: 12,
-                  fontWeight: 600,
-                  cursor: !canManageBilling || isBusy ? "not-allowed" : "pointer",
-                  opacity: !canManageBilling || isBusy ? 0.55 : 1,
-                }}
-              >
-                Upgrade to {up.tier === "PRO" ? "Pro" : "Enterprise"} (€{up.price}/mo)
-              </button>
-            ))}
-            {source === "ADDON" && (
-              <button
-                type="button"
-                disabled={!canManageBilling || isBusy}
-                title={
-                  canManageBilling
-                    ? "Remove this product add-on"
-                    : "Only team owners can change billing plans"
-                }
-                onClick={() => onSelectAddonTier("FREE")}
-                style={{
-                  padding: "6px 12px",
-                  borderRadius: 8,
-                  border: `1px solid ${SURFACE.border}`,
-                  background: "transparent",
-                  color: SURFACE.textSecondary,
-                  fontSize: 12,
-                  fontWeight: 500,
-                  cursor: !canManageBilling || isBusy ? "not-allowed" : "pointer",
-                  opacity: !canManageBilling || isBusy ? 0.55 : 1,
-                }}
-              >
-                Remove Add-on
-              </button>
-            )}
+            {otherPlans.map((target) => {
+              const isUpgrade = tierRank(target.tier) > tierRank(tier);
+              return (
+                <button
+                  key={target.tier}
+                  type="button"
+                  disabled={!canManageBilling || isBusy}
+                  title={
+                    canManageBilling
+                      ? `${isUpgrade ? "Upgrade" : "Switch"} to ${target.name} (€${target.price}/mo)`
+                      : "Only team owners can change billing plans"
+                  }
+                  onClick={() => onSelectAddonTier(target.tier)}
+                  style={{
+                    padding: "6px 12px",
+                    borderRadius: 8,
+                    border: `1px solid ${isUpgrade ? accentColor : SURFACE.border}`,
+                    background: isUpgrade ? "rgba(255, 255, 255, 0.04)" : "transparent",
+                    color: isUpgrade ? SURFACE.textPrimary : SURFACE.textSecondary,
+                    fontSize: 12,
+                    fontWeight: isUpgrade ? 600 : 500,
+                    cursor: !canManageBilling || isBusy ? "not-allowed" : "pointer",
+                    opacity: !canManageBilling || isBusy ? 0.55 : 1,
+                  }}
+                >
+                  {target.tier === "FREE"
+                    ? "Downgrade to Free"
+                    : `${isUpgrade ? "Upgrade" : "Switch"} to ${tierLabel(target.tier)} (€${target.price}/mo)`}
+                </button>
+              );
+            })}
           </div>
         )}
       </div>
@@ -622,7 +644,7 @@ export function ProductBillingShell({
   const isCanceling = Boolean(subscription?.cancelAtPeriodEnd);
   const isPastDue = subscription?.status === "past_due";
   const periodEnd = formatDateShort(subscription?.currentPeriodEnd);
-  const activeTier: BillingEntitlementTier = entitlement?.tier ?? "FREE";
+  const activeTier = normalizeProductTier(entitlement?.tier);
   const productPlans = buildProductPlans(product, addonCatalog);
 
   return (
@@ -650,11 +672,8 @@ export function ProductBillingShell({
             {title} Plan &amp; Quotas
           </h2>
           <p style={{ margin: "4px 0 0", fontSize: 13, color: SURFACE.textSecondary }}>
-            Current tier: <strong>{activeTier}</strong>
-            {entitlement?.source === "ADDON"
-              ? " (Product Add-on)"
-              : ` (via ${teamPlan} Suite)`}
-            . {description}
+            Current plan: <strong>{tierLabel(activeTier)}</strong> · Unlimited team members.{" "}
+            {description}
           </p>
         </div>
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
@@ -792,12 +811,12 @@ export function ProductBillingShell({
       >
         {productPlans.map((plan) => {
           const isCurrent = activeTier === plan.tier;
+          const isUpgrade = tierRank(plan.tier) > tierRank(activeTier);
           const canSelect =
             Boolean(onSelectAddonTier) &&
             canManageBilling &&
             !isBusy &&
-            !isCurrent &&
-            (plan.tier !== "FREE" || entitlement?.source === "ADDON");
+            !isCurrent;
           return (
             <div
               key={plan.tier}
@@ -851,6 +870,17 @@ export function ProductBillingShell({
                 >
                   {plan.summary}
                 </p>
+                {plan.overageRate && (
+                  <p
+                    style={{
+                      margin: "6px 0 0",
+                      fontSize: 11,
+                      color: SURFACE.textTertiary,
+                    }}
+                  >
+                    PAYG overage: {plan.overageRate}
+                  </p>
+                )}
               </div>
               {onSelectAddonTier && (
                 <button
@@ -861,9 +891,7 @@ export function ProductBillingShell({
                       ? "Current plan"
                       : !canManageBilling
                         ? "Only team owners can change billing plans"
-                        : plan.tier === "FREE" && entitlement?.source !== "ADDON"
-                          ? "Managed via Opsway Suite plan in Hub"
-                          : `Select ${plan.name}`
+                        : `Select ${plan.name}`
                   }
                   onClick={() => onSelectAddonTier(plan.tier)}
                   style={{
@@ -884,8 +912,8 @@ export function ProductBillingShell({
                   {isCurrent
                     ? "Current plan"
                     : plan.tier === "FREE"
-                      ? "Remove add-on"
-                      : `Select ${plan.tier === "PRO" ? "Pro" : "Enterprise"}`}
+                      ? "Downgrade to Free"
+                      : `${isUpgrade ? "Upgrade" : "Switch"} to ${tierLabel(plan.tier)}`}
                 </button>
               )}
             </div>
@@ -927,8 +955,8 @@ export function ProductBillingShell({
         }}
       >
         <span>
-          This view is scoped to <strong>{title}</strong>. For cross-product Suite plans
-          and whole-platform usage across all Opsway products, visit the Opsway Hub.
+          This view is scoped to <strong>{title}</strong>. For all product subscriptions,
+          Enterprise Platform (BYOC Data Plane), and workspace-wide usage, visit Opsway Hub.
         </span>
         <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
           <a
@@ -941,7 +969,7 @@ export function ProductBillingShell({
             href={hubBillingUrl}
             style={{ color: "#93c5fd", textDecoration: "none", fontWeight: 500 }}
           >
-            Suite Plans ↗
+            Hub Billing ↗
           </a>
         </div>
       </div>
